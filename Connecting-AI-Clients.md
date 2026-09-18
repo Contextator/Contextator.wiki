@@ -8,7 +8,8 @@ http://localhost:3444/mcp/<project-name>
 ```
 
 The dashboard's **Connect an agent** panel prints every snippet below filled in with the real URL, ready
-to copy. Replace `demo` with your project name in the examples.
+to copy — including the `Authorization` header when the project requires a token. Replace `demo` with
+your project name in the examples, and `ctxm_9f3a…` with the token the project page showed you.
 
 ---
 
@@ -16,6 +17,13 @@ to copy. Replace `demo` with your project name in the examples.
 
 ```bash
 claude mcp add --transport http demo-docs http://localhost:3444/mcp/demo
+```
+
+If the project requires a token, add the header:
+
+```bash
+claude mcp add --transport http demo-docs http://localhost:3444/mcp/demo \
+  --header "Authorization: Bearer ctxm_9f3a…"
 ```
 
 Check it worked:
@@ -39,6 +47,19 @@ because the server describes what it holds.
 }
 ```
 
+With a token:
+
+```json
+{
+  "mcpServers": {
+    "demo-docs": {
+      "url": "http://localhost:3444/mcp/demo",
+      "headers": { "Authorization": "Bearer ctxm_9f3a…" }
+    }
+  }
+}
+```
+
 Restart Cursor, then check **Settings → MCP** for a green indicator.
 
 ## Claude Desktop
@@ -51,6 +72,22 @@ Claude Desktop speaks stdio, so it needs a bridge. In `claude_desktop_config.jso
     "demo-docs": {
       "command": "npx",
       "args": ["-y", "mcp-remote", "http://localhost:3444/mcp/demo"]
+    }
+  }
+}
+```
+
+With a token, `mcp-remote` passes it on with `--header`:
+
+```json
+{
+  "mcpServers": {
+    "demo-docs": {
+      "command": "npx",
+      "args": [
+        "-y", "mcp-remote", "http://localhost:3444/mcp/demo",
+        "--header", "Authorization: Bearer ctxm_9f3a…"
+      ]
     }
   }
 }
@@ -72,6 +109,26 @@ client sends:
   `endpoint` event pointing at `/mcp/demo/messages?sessionId=…`.
 
 No configuration switches between them.
+
+## Projects that require a token
+
+A project whose **MCP access** is **token required** answers every request without a valid token with
+`401` and a `www-authenticate: Bearer realm="<project-name>"` header, whichever transport the client
+uses. Mint the token on the project page — it is shown once — and send it as an ordinary header:
+
+```
+Authorization: Bearer ctxm_9f3a…
+```
+
+- The header is checked on **every** `/mcp/*` request. On the legacy SSE transport that means the `GET`
+  that opens the stream *and* the `POST`s to `/mcp/demo/messages`, so a client that can set a header on
+  only one of the two cannot connect. A browser `EventSource` is the usual case — leave those projects
+  open, or put the whole instance behind an authenticating proxy.
+- Tokens are per project. A client connected to two token-protected projects needs one for each.
+- Revoking a token cuts its client off immediately, mid-session; so does switching a project from
+  **open** to **token required**. Reconnecting with a current token is all that is needed.
+
+Where the switch lives and who may flip it: [Projects](Projects#mcp-access).
 
 ## Several projects at once
 
@@ -96,9 +153,10 @@ and a search in one never returns documents from the other.
 3. Behind a reverse proxy, set `PUBLIC_BASE_URL` so the dashboard prints the right URLs, and disable
    response buffering — see [Installation](Installation#behind-a-reverse-proxy).
 
-> **The MCP endpoints are not authenticated.** Anyone who can reach the port can read every project's
-> documentation. Keep it on a private network or put authentication in front of it — see
-> [Security](Security). Setting `ADMIN_TOKEN` protects the dashboard, not `/mcp/*`.
+> **A project is open until you close it.** While its **MCP access** is **open**, anyone who can reach
+> the port can read every document indexed in it. Require a token on the project page, keep the port on
+> a private network, or put authentication in front of it — see [Security](Security). Signing in to
+> the dashboard is a separate door: accounts and roles govern `/api/*`, never `/mcp/*`.
 
 ## Verifying without an agent
 
@@ -110,7 +168,15 @@ npm run smoke -- http://localhost:3444/mcp/demo "how do I re-index"
 npm run smoke -- http://localhost:3444/mcp/demo "kurulum" --sse   # exercise the legacy transport
 ```
 
-It performs a real MCP handshake, lists the tools and runs a search.
+It performs a real MCP handshake, lists the tools and runs a search. It cannot send an `Authorization`
+header, so a project that requires a token answers it `401` — check that one with `curl` instead:
+
+```bash
+curl -s -i -X POST http://localhost:3444/mcp/demo \
+  -H "Authorization: Bearer ctxm_9f3a…" \
+  -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
+```
 
 ## If it does not connect
 
@@ -121,5 +187,7 @@ It performs a real MCP handshake, lists the tools and runs a search.
 | "indexed with another model" | Re-index the project ([Embedding Models](Embedding-Models)) |
 | Works locally, not from another machine | `HOST`, firewall, and whether you used the machine's address rather than `localhost` |
 | A browser-based client is refused | Add its origin to `ALLOWED_ORIGINS` |
+| `401 This project requires an MCP token` | The project is in **token required** mode and the client is sending no `Authorization` header |
+| `401 Unknown or revoked MCP token` | The token was revoked, or belongs to another project. Mint a fresh one on the project page |
 
 More in [Troubleshooting](Troubleshooting).

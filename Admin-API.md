@@ -3,14 +3,39 @@
 Everything the dashboard can do is a JSON REST call — the dashboard is just a client of this API. Use it
 for scripted setup, scheduled re-indexing, or monitoring.
 
-**Base URL** `http://localhost:3444/api` · **Auth** `Authorization: Bearer $ADMIN_TOKEN` when
-`ADMIN_TOKEN` is set (`/api/health` is exempt).
+**Base URL** `http://localhost:3444/api`
+
+## Authentication
+
+Every request carries one of two credentials:
+
+| | What it is | Who uses it |
+|---|---|---|
+| **A session cookie** | `contextator_session`, set by `POST /api/auth/login` | The dashboard, and anything driving a browser |
+| **`Authorization: Bearer $ADMIN_TOKEN`** | Machine access with `root` permissions | Scripts, CI, cron |
 
 ```bash
 export API=http://localhost:3444/api
 export TOKEN=your-admin-token
 curl -s $API/projects -H "Authorization: Bearer $TOKEN" | jq
 ```
+
+Four things follow from that split:
+
+- **What you may do depends on who you are.** A session is bound to an account, so its instance role
+  and its per-project memberships decide every call — see
+  [Accounts and Permissions](Accounts-and-Permissions). `ADMIN_TOKEN` always acts as `root`.
+- **A cookie request that changes something must come from this site.** The server checks
+  `Sec-Fetch-Site`, falling back to `Origin` and `Referer`, and answers `403 csrf_blocked` otherwise.
+  Bearer requests are exempt: they carry no ambient credential, which is why `curl` and CI — sending
+  neither header — work unchanged.
+- **`ADMIN_TOKEN` has no account behind it.** The endpoints that are about *your* account
+  (`/api/auth/password`, `/api/auth/sessions`) refuse it with `403 token_has_no_account`.
+- **A project you cannot reach answers `404`, not `403`**, the same as a project that does not exist,
+  so ids cannot be probed. A route you may reach but not use in that way answers `403`.
+
+`GET /api/health`, `GET /api/setup/status`, `POST /api/setup` and `POST /api/auth/login` are the only
+endpoints reachable with no credential at all.
 
 ---
 
@@ -40,6 +65,75 @@ curl -s $API/health | jq
 ```
 
 Good liveness probe: `ok === true && db === "up"`. Good readiness probe: also `embeddings.ready`.
+
+An anonymous caller gets a shorter answer — `ok`, `version`, `db`, `authRequired` and `needsSetup` —
+because the rest describes the machine. The fields a monitor watches are in both shapes.
+
+## Setup and sign-in
+
+| Method & path | Description |
+|---------------|-------------|
+| `GET /api/setup/status` | `{ needsSetup }` — `true` while this instance has no account. Public |
+| `POST /api/setup` | `{ code, username, displayName?, email?, password }` → `201 { user }`, and the session cookie. Creates the first `root` account. `403 invalid_setup_code`, `409` once an account exists. Public |
+| `POST /api/auth/login` | `{ username, password }` → `{ user, mustChangePassword }` and the cookie. `401 invalid_credentials` for both a wrong password and an unknown username, `403 account_disabled`, `429` with `Retry-After` when rate-limited. Public |
+| `POST /api/auth/logout` | Revokes this session and clears the cookie → `204`. Idempotent |
+| `GET /api/auth/me` | The signed-in account, its role, and — for a `member` — its per-project roles in `projects` |
+| `POST /api/auth/password` | `{ currentPassword, newPassword }` → `204`. Clears `mustChangePassword` and revokes this account's **other** sessions |
+| `GET /api/auth/sessions` | Your own live sessions: when each started, when it was last seen, its user agent and IP, and which one is `current` |
+| `DELETE /api/auth/sessions?scope=others\|all` | End them → `204`. `others` is the default; `all` signs you out too |
+
+```bash
+# sign in and keep the cookie in a jar, then use it like a browser would
+curl -s -c jar -X POST $API/auth/login -H 'content-type: application/json' \
+  -d '{"username":"alice","password":"…"}' | jq
+curl -s -b jar $API/auth/me | jq
+```
+
+## Accounts
+
+`/api/users/*` needs `admin` or `root`. Only a `root` account may create, change or delete another
+`root` account.
+
+| Method & path | Description |
+|---------------|-------------|
+| `GET /api/users` | Every account: role, active flag, `mustChangePassword`, project count, last sign-in, and `activeSessionCount` |
+| `POST /api/users` | `{ username, displayName?, email?, role?, password?, mustChangePassword? }` → `201 { user, temporaryPassword }`. `role` defaults to `member` and `mustChangePassword` to `true`; omit `password` and one is generated and returned **once** |
+| `GET /api/users/:id` | `{ user, activeSessionCount }` |
+| `PATCH /api/users/:id` | `{ displayName?, email?, role?, isActive? }` → the updated account. A demotion or a disable also ends that account's sessions |
+| `POST /api/users/:id/password` | `{ password? }` → `{ temporaryPassword }`. Forces a change at the next sign-in and ends that account's sessions |
+| `DELETE /api/users/:id` | Delete the account, its sessions and its memberships → `204` |
+| `DELETE /api/users/:id/sessions` | Sign that account out everywhere → `204` |
+
+`409` guards the last active root account against deletion, demotion and being disabled; `403` guards
+an admin reaching for a root one, and anyone reaching for their own role or active flag.
+
+```bash
+# hand someone a new temporary password without touching the dashboard
+ID=$(curl -s $API/users -H "Authorization: Bearer $TOKEN" | jq -r '.[] | select(.username=="alice") | .id')
+curl -s -X POST $API/users/$ID/password -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{}' | jq -r .temporaryPassword
+```
+
+## Project members
+
+Who reaches one project. `root`, `admin` and `ADMIN_TOKEN` reach every project without a membership,
+so only `member` accounts appear here.
+
+| Method & path | Description |
+|---------------|-------------|
+| `GET /api/projects/:id/members` | The project's members and their roles. Any member of the project may read it |
+| `PUT /api/projects/:id/members/:userId` | `{ "role": "viewer" \| "editor" }` → the member. Creates or changes the membership (root/admin) |
+| `DELETE /api/projects/:id/members/:userId` | Revoke access → `204` (root/admin) |
+
+Adding a member to a project a `member` account can then see:
+
+```bash
+curl -s -X PUT $API/projects/$P/members/$ID -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"role":"editor"}' | jq
+```
+
+`400` if the target is an `admin` or `root` account — they already have access, so a membership row
+would say something untrue.
 
 ## Projects
 
@@ -77,6 +171,28 @@ done
 
 `phase` is one of `queued`, `syncing`, `scanning`, `embedding`, `finalizing`, `done`, `error`. A queued
 job carries `queue.aheadProjectName`.
+
+## MCP access
+
+| Method & path | Description |
+|---------------|-------------|
+| `GET /api/projects/:id/mcp-tokens` | The project's live tokens: `id`, `name`, `prefix`, `createdAt`, `lastUsedAt`. The secret itself is never returned |
+| `POST /api/projects/:id/mcp-tokens` | `{ "name": "claude-code" }` → `201 { token, secret }`. **`secret` is the only time the token is readable** |
+| `DELETE /api/projects/:id/mcp-tokens/:tokenId` | Revoke it → `204`, closing the project's open MCP sessions |
+| `PATCH /api/projects/:id/mcp-auth` | `{ "mode": "open" \| "token" }` → `{ "mcpAuth" }`. Switching to `token` also closes the project's open sessions |
+
+`GET /api/projects` reports the current mode as `mcpAuth`. Closing an endpoint and minting a token:
+
+```bash
+curl -s -X PATCH $API/projects/$P/mcp-auth -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"mode":"token"}' | jq
+
+curl -s -X POST $API/projects/$P/mcp-tokens -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"name":"claude-code"}' | jq -r .secret
+```
+
+The client then sends that secret as `Authorization: Bearer ctxm_…` on `/mcp/<project-name>` — see
+[Connecting AI Clients](Connecting-AI-Clients#projects-that-require-a-token).
 
 ## Sources
 
@@ -135,24 +251,29 @@ curl -s -X POST "$API/projects/$P/sources/$S/uploads/$SESSION/commit?mode=add" \
 
 ## Webhooks
 
-`POST /api/webhooks/git/:sourceId` — authenticated by the per-source secret, **not** by `ADMIN_TOKEN`.
-See [Push Webhooks](Push-Webhooks).
+`POST /api/webhooks/git/:sourceId` — authenticated by the per-source secret, **not** by an account or
+`ADMIN_TOKEN`. See [Push Webhooks](Push-Webhooks).
 
 ## Errors
 
 | Status | Meaning |
 |--------|---------|
-| `400` | Validation failed, or an invalid request (bad path, missing `SECRET_KEY`) — `message` explains |
-| `401` | Missing or wrong admin token |
-| `404` | Unknown project, source or session |
-| `409` | Duplicate name, or the project is indexing |
+| `400` | Validation failed, or an invalid request (bad path, missing `SECRET_KEY`, a password the policy refuses) — `message` explains |
+| `401` | No credential, or a wrong one. `setup_required` means this instance has no account yet |
+| `403` | Signed in, but not allowed: `forbidden`, `csrf_blocked`, `password_change_required`, `account_disabled`, `token_has_no_account` |
+| `404` | Unknown project, source or session — **and** any project this account has no access to |
+| `409` | Duplicate name, the project is indexing, setup is already complete, or the last root account |
+| `429` | Too many sign-in attempts. `Retry-After` and `retryAfterSec` say how long |
 | `500` | Internal error — the response says only that; the details are in the logs |
 
 All errors are JSON: `{ "error": "conflict", "message": "…" }`.
 
 ## Notes
 
-- Secrets are never returned by any endpoint; a source only reports `hasSecret`.
+- Secrets are never returned by any endpoint; a source only reports `hasSecret`, and a password is
+  never returned at all except the one time a temporary one is generated.
 - `POST /api/projects/:id/reindex` is safe to call often: indexing is incremental.
+- Authorization is decided server-side from one policy table covering routes by method and shape, so a
+  new endpoint is protected the moment it exists. What the dashboard hides is cosmetic.
 - The API is bound to the same port as the dashboard and the MCP endpoints, so anything that can reach
-  one can reach the others — set `ADMIN_TOKEN` accordingly ([Security](Security)).
+  one can reach the others ([Security](Security)).

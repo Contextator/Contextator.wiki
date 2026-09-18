@@ -28,9 +28,34 @@ small demo. To use your own documentation instead, set it in `.env` before start
 DOCS_HOST_PATH=/path/to/your/docs
 ```
 
-## 2. Create a project
+## 2. Create your account
 
-Open **http://localhost:3444/** and press **New project** (or just type `n`).
+The dashboard needs an account, and a new instance has none, so it starts by asking for a one-time
+**setup code**. While no account exists the server prints it at every start — it is in the log you are
+already following:
+
+```
+┌─ Contextator first-run setup ───────────────────────────────────────────┐
+│ No user accounts exist yet; the dashboard is waiting for its first one. │
+│                                                                         │
+│   Open   http://localhost:3444/setup                                    │
+│   Code   KRTW-9MHD-2PQF                                                 │
+│                                                                         │
+│ A new code is printed on every start until that first account exists.   │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+Open **http://localhost:3444/** — it sends you to `/setup` — and fill in the code, a username and a
+password of at least 12 characters. Case and dashes in the code do not matter. **Create the root
+account** signs you in, and the code stops working for good.
+
+> Prefer to choose the code yourself? Put `SETUP_CODE=something-you-remember` in `.env` before the
+> first start. Lost it? Restart the server; a new one is printed. Everything else about accounts is on
+> [Accounts and Permissions](Accounts-and-Permissions).
+
+## 3. Create a project
+
+Press **New project** (or just type `n`).
 
 | Field | What to enter |
 |-------|---------------|
@@ -45,7 +70,7 @@ run; later runs only touch what changed.
 > Leaving the directory empty is fine too — you can add git repositories, uploads or Notion afterwards
 > with **Add source**. See [Document Sources](Document-Sources).
 
-## 3. Connect your agent
+## 4. Connect your agent
 
 Select the project and find the **Connect an agent** panel. It prints a ready-to-paste snippet for each
 client. For Claude Code:
@@ -63,7 +88,7 @@ For Cursor, put this in `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (per
 Claude Desktop needs a stdio bridge; the snippet is on the [Connecting AI Clients](Connecting-AI-Clients)
 page along with everything else.
 
-## 4. Ask a question
+## 5. Ask a question
 
 Ask your agent something your documentation answers:
 
@@ -88,7 +113,11 @@ npm install && npm run smoke -- http://localhost:3444/mcp/demo "how do I re-inde
   [Document Sources](Document-Sources).
 - **Keep it in sync automatically.** A push webhook re-indexes the moment someone merges:
   [Push Webhooks](Push-Webhooks).
-- **Lock down the dashboard.** If anyone else can reach the port, set `ADMIN_TOKEN` —
-  see [Security](Security).
+- **Give the rest of the team accounts.** **Users** in the top-right menu creates them; a `member`
+  account reaches only the projects you add it to under **Members** on the project page — see
+  [Accounts and Permissions](Accounts-and-Permissions).
+- **Close the endpoint if it should not be public.** A project's MCP endpoint is open to anyone who can
+  reach its URL until you switch **MCP access** to **token required** on the project page — see
+  [Projects](Projects#mcp-access).
 - **Tune retrieval.** With the local model, `CHUNK_MAX_TOKENS=250` usually retrieves slightly better
   than the default; see [Indexing](Indexing).

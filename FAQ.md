@@ -42,9 +42,63 @@ repository.
 
 ### Is the MCP endpoint protected?
 
-No — it is unauthenticated by design, because MCP clients have no interoperable way to carry
-credentials. Keep the port private or put authentication in front of it. `ADMIN_TOKEN` protects the
-dashboard and the API, not `/mcp/*`. See [Security](Security).
+It can be, one project at a time. A project is **open** by default — anyone who can reach its URL
+reads everything indexed there — and the **MCP access** panel on the project page switches it to
+**token required**, after which a client must send `Authorization: Bearer ctxm_…` or be answered
+`401`. Tokens are minted in the same panel and shown exactly once.
+
+What a token gives you is access to that endpoint, not an identity: it carries no per-document rules,
+so whoever holds it reads every document in the project, and dashboard roles do not reach `/mcp/*`.
+For a project you leave open, keeping the port private is still the control. See
+[Security](Security) and [Connecting AI Clients](Connecting-AI-Clients).
+
+### Do I need an account to use the dashboard?
+
+Yes. The dashboard and the admin API are behind a personal account — there is no anonymous mode and no
+shared password. The first account is created at `/setup` on a new instance; everyone else gets one
+from **Users** in the top-right menu. See [Accounts and Permissions](Accounts-and-Permissions).
+
+### I lost the setup code
+
+Restart the server. While no account exists a new code is generated and printed on every start, so
+`docker compose restart && docker compose logs -f` is the whole recovery. If you would rather not
+depend on the log, put `SETUP_CODE=something-you-remember` in `.env` and restart — a code you chose is
+used as it is, and never echoed back.
+
+Once the first account exists there is no code any more, and `/setup` redirects to `/login`.
+
+### I forgot my password
+
+In order of how much you have to reach for:
+
+1. Ask a `root` or `admin` colleague. Users page → **Reset password** hands you a temporary one.
+2. Use `ADMIN_TOKEN` if you have it: `POST /api/users/:id/password` does the same thing with no
+   account at all, and `POST /api/users` can create a fresh `root` one if every account is lost. See
+   [Admin API](Admin-API#accounts).
+3. On an installation run from source, `npm run reset-password -- <username>` talks to the database
+   directly and prints a new password once. It is not in the Docker image, so on a container install
+   use `ADMIN_TOKEN`.
+
+Passwords are stored as salted `scrypt` hashes, so none of these look yours up — they all replace it.
+
+### How do I give someone access to one project only?
+
+Create their account with the role **member** (the default), then open the project, find the
+**Members** panel and **Add member** them as a **viewer** or an **editor**. A `member` sees only the
+projects it is listed on; every other project answers `404` for it, as if it did not exist.
+
+`admin` and `root` accounts reach every project and cannot be added as members — a row saying
+otherwise would be untrue.
+
+### What is the difference between an account and `ADMIN_TOKEN`?
+
+An account is a person: a username, a password, a role, a session in a browser, and rules that follow
+from who they are. `ADMIN_TOKEN` is a single string in `.env` that grants `root` permissions on
+`/api/*` to anything that sends it — for scripts, CI and cron, which have no person behind them.
+
+It is not the dashboard's lock any more and does not belong in a browser: it cannot be signed out,
+cannot be narrowed to one project, and leaves nothing to tell one holder from another. Leave it unset
+if nothing scripted needs the API.
 
 ### Does it work in languages other than English?
 

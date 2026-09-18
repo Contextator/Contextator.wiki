@@ -32,8 +32,14 @@ Then open **http://localhost:3444/** and create your first project. The whole wa
   `/mcp/mobile`. Separate documents, separate embeddings, separate everything.
 - **Many sources per project.** A local directory *and* two git repositories *and* an uploaded vault
   *and* a Notion workspace — merged into one searchable endpoint, each under its own name.
-- **100 % local by default.** Embeddings run on your CPU. No API key, no account, nothing leaves the
-  machine. Switch to OpenAI embeddings with two environment variables if you prefer.
+- **Open or closed, per project.** An endpoint is open by default, as it has always been; one switch
+  puts it behind a bearer token that your client sends as an ordinary header. See
+  [Security](Security).
+- **Accounts, not a shared password.** Everyone signs in as themselves; `root` and `admin` reach every
+  project, and a `member` reaches only the ones you add it to, as a viewer or an editor. See
+  [Accounts and Permissions](Accounts-and-Permissions).
+- **100 % local by default.** Embeddings run on your CPU. No API key, no account with anyone else,
+  nothing leaves the machine. Switch to OpenAI embeddings with two environment variables if you prefer.
 - **Multilingual.** The default model covers 50+ languages including Turkish, and answers questions
   across languages.
 - **One container.** PostgreSQL and the application ship in a single image. There is no database to
@@ -52,6 +58,7 @@ Then open **http://localhost:3444/** and create your first project. The whole wa
 | Install it properly (Compose, plain Docker, or from source) | [Installation](Installation) |
 | Understand every setting | [Configuration](Configuration) |
 | Learn my way around the dashboard | [Dashboard Tour](Dashboard-Tour) |
+| Give my team accounts, and decide who sees what | [Accounts and Permissions](Accounts-and-Permissions) |
 | Add documentation from somewhere | [Document Sources](Document-Sources) |
 | Connect Claude Code / Cursor / Claude Desktop | [Connecting AI Clients](Connecting-AI-Clients) |
 | Know what the agent can actually do | [MCP Tools](MCP-Tools) |
@@ -70,7 +77,8 @@ Then open **http://localhost:3444/** and create your first project. The whole wa
 ## Going deeper
 
 [Indexing](Indexing) · [Embedding Models](Embedding-Models) · [Content Types](Content-Types) ·
-[Push Webhooks](Push-Webhooks) · [Admin API](Admin-API) · [Security](Security) ·
+[Push Webhooks](Push-Webhooks) · [Admin API](Admin-API) ·
+[Accounts and Permissions](Accounts-and-Permissions) · [Security](Security) ·
 [Backup and Data](Backup-and-Data) · [FAQ](FAQ)
 
 ---

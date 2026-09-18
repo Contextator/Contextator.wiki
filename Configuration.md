@@ -17,9 +17,24 @@ exits rather than starting in a half-working state.
 | `HOST` | `0.0.0.0` | Bind address. Set `127.0.0.1` to accept only local connections |
 | `LOG_LEVEL` | `info` | `fatal`…`trace`. Per-request logging turns on at `debug` |
 | `PUBLIC_BASE_URL` | – | e.g. `https://docs.example.com`. Used for the URLs shown in the dashboard when behind a proxy |
-| `ADMIN_TOKEN` | – | When set, `/api/*` requires `Authorization: Bearer …`. The dashboard asks for it once. **Does not protect `/mcp/*`** |
 | `ALLOWED_ORIGINS` | – | Comma-separated browser origins allowed to call `/mcp/*`. Non-browser clients are always allowed |
-| `SESSION_IDLE_TTL_MS` | `1800000` | Idle Streamable HTTP sessions are closed after 30 minutes |
+| `SESSION_IDLE_TTL_MS` | `1800000` | Idle Streamable HTTP **transport** sessions are closed after 30 minutes. Dashboard sign-ins are separate — that is `AUTH_SESSION_IDLE_MS` |
+
+## Accounts and sessions
+
+People sign in to the dashboard with their own account; these settings shape how that works. See
+[Accounts and Permissions](Accounts-and-Permissions).
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `SETUP_CODE` | – | The one-time code `/setup` asks for before the first account exists. Set it and you never have to read it out of the log; leave it empty and the server generates one and prints it at every start until that account is created. Ignored from then on. Case, dashes and punctuation are ignored when it is checked, so give it enough letters and digits rather than relying on punctuation |
+| `ADMIN_TOKEN` | – | **Machine access** to `/api/*` via `Authorization: Bearer …`, acting with root permissions — for scripts and CI. Browsers sign in with an account instead; treat this like a root password and never paste it into one. **Does not protect `/mcp/*`** |
+| `AUTH_SESSION_IDLE_MS` | `43200000` (12 h) | A dashboard session unused for this long has to sign in again. Refreshed while the dashboard is in use |
+| `AUTH_SESSION_TTL_DAYS` | `30` | Hard ceiling on a session's life, however actively it is used. Must not be shorter than `AUTH_SESSION_IDLE_MS` |
+| `AUTH_COOKIE_SECURE` | `auto` | `auto` sets the `Secure` flag when the request arrives over HTTPS. Force it with `1` behind a terminating proxy; use `0` for a plain-HTTP LAN install, or the browser drops the cookie and sign-in loops back to `/login` |
+| `AUTH_LOGIN_MAX_ATTEMPTS` | `10` | Failed sign-ins per account and per IP address before a lockout or a `429` |
+| `AUTH_LOGIN_WINDOW_MIN` | `15` | The IP window in minutes, and the first step of the account lockout — which doubles from there, capped at an hour |
+| `PASSWORD_MIN_LENGTH` | `12` | Applies to every password, temporary ones included. No composition rules are imposed |
 
 ## Database
 
@@ -114,3 +129,7 @@ Most settings take effect immediately. Three need a little more:
 `GET /api/health` reports the running configuration: database status, embedding provider, model,
 dimensions, dtype and readiness, open MCP sessions, allowed document roots, the data directory, whether
 `SECRET_KEY` is configured, and the upload limits. The dashboard's top bar shows the important ones.
+
+It answers with less detail the less it knows about the caller: an anonymous request — a monitor, or
+the container's own health check — gets `ok`, the version, the database status and whether setup is
+still pending, and nothing that describes the machine. Sign in, or use `ADMIN_TOKEN`, for the rest.

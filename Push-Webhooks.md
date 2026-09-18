@@ -79,9 +79,9 @@ the new one into the repository settings; until you do, deliveries return `401`.
 
 ## Security notes
 
-- This endpoint is **not** protected by `ADMIN_TOKEN` — the git host cannot hold it. Its entire defence
-  is the signature, which is verified against the raw body with a constant-time comparison before any
-  work is queued.
+- This endpoint is the one part of `/api/*` that takes neither an account nor `ADMIN_TOKEN` — the git
+  host can hold neither. Its entire defence is the signature, which is verified against the raw body
+  with a constant-time comparison before any work is queued.
 - Each source has its own secret, so a leak affects one source and is rotated on its own.
 - The worst a leaked secret allows is triggering re-index runs for that source's project. No data is
   exposed by the endpoint.
@@ -103,6 +103,9 @@ Any scheduled job can do the same thing through the [Admin API](Admin-API):
 curl -X POST http://localhost:3444/api/projects/$PROJECT_ID/reindex \
      -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
+
+`ADMIN_TOKEN` is the credential for a job like this — it is meant for scripts, and a session cookie is
+not something a cron entry can hold. See [Admin API](Admin-API#authentication).
 
 Because indexing is incremental, running this every few minutes costs almost nothing when nothing
 changed — and it is the only option for Notion, which has no push webhook.

@@ -26,6 +26,7 @@
 - [Admin API](Admin-API)
 
 **Operations**
+- [Accounts and Permissions](Accounts-and-Permissions)
 - [Security](Security)
 - [Backup and Data](Backup-and-Data)
 - [Troubleshooting](Troubleshooting)

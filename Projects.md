@@ -32,6 +32,10 @@ http://localhost:3444/mcp/<project-name>
 Creating a project without a directory is perfectly normal — add git repositories, uploads or Notion
 afterwards with **Add source**.
 
+> **New project** appears only for `root` and `admin` accounts, and so does **Delete** — a new
+> `/mcp/<name>` surface is an instance-level decision. A `member` account works inside the projects it
+> was added to under **Members**; see [Accounts and Permissions](Accounts-and-Permissions).
+
 ## What a project contains
 
 ```
@@ -44,6 +48,36 @@ project "handbook"
 Every document path begins with the name of the source it came from. That is what lets two sources both
 contain `README.md`, and it is how an agent's answer tells you where it came from. See
 [Document Sources](Document-Sources).
+
+## MCP access
+
+A project's endpoint is **open** by default: anyone who can reach its URL searches and reads every
+document indexed there, with no account and no token. That is how Contextator has always behaved, and
+upgrading does not change it for a single existing project. The **MCP access** panel on the project
+page is where that changes:
+
+| Mode | What it means |
+|------|---------------|
+| **open** | Any client that can reach `http://localhost:3444/mcp/<project-name>` can search and read the project |
+| **token required** | Only a client sending `Authorization: Bearer ctxm_…` is answered; everything else gets `401` |
+
+**Require a token** and **Make open again** need `manager` rights over the project — in practice a
+`root` or `admin` account. Minting and revoking tokens is an editor's; anyone who can see the project
+sees the list of its tokens by name. Who is which:
+[Accounts and Permissions](Accounts-and-Permissions#roles).
+
+**New token** shows the secret **exactly once**, at the moment it is created. The server stores only a
+hash of it, so a token that was not copied is replaced rather than recovered. Afterwards the list shows
+only its name, its first few characters (`ctxm_9f3a…`) and when it was last used.
+
+Switching a project to **token required** closes its open MCP sessions, and so does revoking a token —
+immediately, rather than at the client's next request. A project that requires a token and has none is
+unreachable, so mint the first token before you tell anyone the endpoint is ready.
+
+One thing to be clear about: a token is a credential for that endpoint, not an account. It carries no
+identity and no per-document rules, so whoever holds it reads everything indexed in the project. Give
+each client its own token so one can be revoked without disturbing the rest. How a client sends it:
+[Connecting AI Clients](Connecting-AI-Clients#projects-that-require-a-token).
 
 ## Statuses
 

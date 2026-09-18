@@ -1,48 +1,79 @@
 # Security
 
-Contextator is built for a specific deployment: **one trusted operator, on a private network or behind
-a reverse proxy.** Read this page before exposing it anywhere else.
+Contextator is built for a specific deployment: **a trusted team, on a private network or behind a
+reverse proxy.** The dashboard has accounts and roles; the MCP endpoints have one door per project.
+Read this page before exposing it anywhere else.
 
 ---
 
 ## The one thing to know
 
-> **The MCP endpoints (`/mcp/*`) are unauthenticated by design.** Anyone who can reach the port can
-> search and read every project's documentation.
+> **A project's MCP endpoint is open by default.** Anyone who can reach `/mcp/<project-name>` can
+> search and read every document indexed in that project — no account, no token.
 
-This is not an oversight. MCP clients have no interoperable way to carry credentials, so requiring a
-token would mean the product only worked with whichever client we picked. The answer is network
-position: keep the port private, or put authentication in front of it.
+That is how Contextator has always behaved, and upgrading does not change it for a single existing
+project. You close an endpoint one project at a time: **MCP access → Require a token** on the project page, after
+which a client must send `Authorization: Bearer ctxm_…` or be answered `401`. See
+[Projects](Projects#mcp-access) for the switch and [Connecting AI Clients](Connecting-AI-Clients) for
+the client side.
 
-`ADMIN_TOKEN` protects the dashboard and the API. It does **not** protect `/mcp/*`.
+**A token is a credential for the endpoint, not an account.** It carries no identity and no
+per-document rules, so whoever holds it reads everything indexed in that project, and dashboard roles
+do not reach `/mcp/*` at all.
+
+So network position still decides most of it. An instance that leaves its projects open is readable by
+anyone who can reach it, whatever the dashboard says about who may see what: keep the port private, or
+put authentication in front of it.
+
+The dashboard and the admin API are a separate door, and that one is always locked: they require a
+personal account. `ADMIN_TOKEN` is not that lock — it is machine access to `/api/*` for scripts — and
+neither of them protects `/mcp/*`. A project's own tokens are the only thing that does. See
+[Accounts and Permissions](Accounts-and-Permissions).
 
 ## Operator checklist
 
-1. **Set `ADMIN_TOKEN`** whenever the dashboard is reachable by anyone but you.
-2. **Set `SECRET_KEY`** to 32+ random characters (`openssl rand -hex 32`) before adding a private git
+1. **Give each person their own account**, and none to anyone who does not need one. The first is
+   created at `/setup` with a one-time code; the rest come from **Users** in the top-right menu. A
+   `member` account reaches only the projects you add it to — see
+   [Accounts and Permissions](Accounts-and-Permissions). On a plain-HTTP LAN address set
+   `AUTH_COOKIE_SECURE=0`, or the browser drops the session cookie and nobody can sign in at all.
+2. **Keep `ADMIN_TOKEN` out of browsers**, and unset it if nothing scripted needs the API. It acts with
+   root permissions on every endpoint; treat it like a root password.
+3. **Set `SECRET_KEY`** to 32+ random characters (`openssl rand -hex 32`) before adding a private git
    repository or a Notion integration. Store it somewhere other than your database backup.
-3. **Keep the port off the public internet**, or terminate authentication in a reverse proxy — including
-   for `/mcp/*`.
-4. **Keep `ALLOWED_DOC_ROOTS` narrow.** It is the boundary that decides which directories can be indexed.
-5. **Mount documentation read-only** (`:ro`), as the shipped compose file does.
-6. **Scope tokens tightly.** A git token needs read access to the documentation repositories, nothing more.
-7. **Do not index secrets.** Everything indexed is readable by every agent that can reach the endpoint.
+4. **Require a token on the projects that should not be public.** **MCP access → Require a token** on
+   the project page, then **New token** once per client. A project left open is readable by anyone who
+   can reach its URL — see [Projects](Projects#mcp-access).
+5. **Keep the port off the public internet**, or terminate authentication in a reverse proxy — including
+   for the projects you deliberately leave open.
+6. **Keep `ALLOWED_DOC_ROOTS` narrow.** It is the boundary that decides which directories can be indexed.
+7. **Mount documentation read-only** (`:ro`), as the shipped compose file does.
+8. **Scope source tokens tightly.** A git token needs read access to the documentation repositories, nothing more.
+9. **Do not index secrets.** Everything indexed is readable by every agent that can reach the endpoint —
+   and by every holder of that project's MCP tokens, which carry no per-document rules.
 
 ## What is protected, and how
 
 | Area | Control |
 |------|---------|
-| Dashboard and API | Optional `ADMIN_TOKEN` bearer, compared in constant time. `/api/health` is exempt so status stays visible |
+| Dashboard and API | A personal account, or `ADMIN_TOKEN` for scripts. Every rule — instance role, per-project membership — is decided server-side from one policy table, so a route is protected the moment it is registered and a button restored in the browser still answers `403`. `/api/health` is exempt, and says less to a caller it does not know |
+| Passwords | Salted `scrypt` (`node:crypto`), never logged, never returned, not reversible. An unknown username is refused with the same message, and after the same work, as a wrong password |
+| Sign-in attempts | Rate limited per IP address, and per account with a lockout that doubles from `AUTH_LOGIN_WINDOW_MIN` up to an hour |
+| Dashboard sessions | A row in the database, not a signed cookie: only a hash of the token is stored, and the cookie is `HttpOnly`, `SameSite=Lax` and `Secure` over HTTPS. Bounded by `AUTH_SESSION_IDLE_MS` and `AUTH_SESSION_TTL_DAYS`, and revocable — changing a password ends that account's other sessions, and disabling, deleting or resetting an account ends all of them |
+| Requests that change something | A cookie-authenticated write must come from this site (`Sec-Fetch-Site`, falling back to `Origin`/`Referer`) or it is refused `403`. CORS is deliberately left without credentials, so `ALLOWED_ORIGINS` cannot be used to read the API as a signed-in user |
+| Projects you cannot see | A project a member has no access to answers `404`, the same as one that does not exist, so project ids cannot be probed |
 | Webhook endpoint | Each git source has its own secret; the provider's signature is verified against the raw body **before** anything is queued |
-| Stored tokens | Encrypted with AES-256-GCM under `SECRET_KEY`; never returned by the API, never shown again. Credentials pasted into a repository URL are stripped before storage |
+| Stored source tokens | Git and Notion credentials are encrypted with AES-256-GCM under `SECRET_KEY`; never returned by the API, never shown again. Credentials pasted into a repository URL are stripped before storage |
 | Filesystem access | Local source directories must resolve inside `ALLOWED_DOC_ROOTS`; `..`, escaping symlinks and non-directories are rejected. Git subdirectories are resolved inside the checkout |
 | `read_document` | Serves only paths that were indexed for that project — never an arbitrary filesystem path — capped at 512 KB |
 | Uploads and archives | Extracted into a scratch directory first, then copied with traversal rejection, dot-directory removal, portable-name checks, an extension filter and entry/size caps against decompression bombs |
-| Browser requests to `/mcp/*` | `Origin` validated (DNS-rebinding protection). Command-line clients send no `Origin` and are always allowed |
-| Project isolation | Every query is scoped by project; a session issued for one project is rejected on another; deleting a project closes its sessions |
+| MCP endpoints | Per project: **open** (the default) or **token required**. In `token` mode a request without a live `ctxm_…` bearer is answered `401` with `www-authenticate: Bearer realm="<project>"` |
+| MCP tokens | 256 bits of randomness, stored only as a sha256 hash — shown once when minted and never recoverable. Scoped to one project, revocable, and the list keeps only the name, the leading characters and a last-used time |
+| Browser requests to `/mcp/*` | `Origin` validated in **both** modes (DNS-rebinding protection). Command-line clients send no `Origin` and are always allowed |
+| Project isolation | Every query is scoped by project; a session issued for one project is rejected on another. Deleting a project, revoking one of its tokens, or switching it to **token required** closes its open sessions at once, rather than at the client's next request |
 | Database | The embedded PostgreSQL listens on `127.0.0.1` inside the container and is not published |
 | Process | The application runs as an unprivileged user; the entrypoint is root only long enough to fix volume ownership |
-| Dashboard files and the `/about`, `/privacy`, `/cookies`, `/terms`, `/license` pages | **Deliberately open.** `ADMIN_TOKEN` gates `/api/*`, not the HTML: the lock screen hides your data, not the page that asks for the token. These pages are static, read nothing from the database and carry no secret |
+| The `/about`, `/privacy`, `/cookies`, `/terms` and `/license` pages | **Deliberately open.** They are static, read nothing from the database and carry no secret: a legal notice only the operator can read is not a notice. The dashboard itself is not among them — an anonymous visitor to `/` is redirected to `/login` and is never sent the application at all |
 
 ## Putting authentication in front
 
@@ -68,16 +99,25 @@ location /api/webhooks/ {
 }
 ```
 
-Note that most MCP clients cannot send Basic credentials, so this protects the dashboard more than it
-serves agents. A mutual-TLS or VPN boundary is usually the better fit for `/mcp/*`.
+Note that most MCP clients cannot send Basic credentials, so a proxy like this serves the dashboard
+more than it serves agents — and the dashboard already asks for an account, so a second prompt in
+front of it buys little. For `/mcp/*` itself a project token is the better fit, because it is an
+ordinary `Authorization` header that MCP clients do know how to set. Keep the proxy, or a mutual-TLS
+or VPN boundary, for the projects you deliberately leave open.
+
+Behind a terminating proxy, set `AUTH_COOKIE_SECURE=1` rather than relying on `X-Forwarded-Proto`.
 
 ## Rotating things
 
 | What | How |
 |------|-----|
-| `ADMIN_TOKEN` | Change it and restart. Every dashboard session is asked for the new one |
+| Your own password | Account menu → **Change password**. It ends every other session of your account and leaves the one you are using |
+| Someone else's password | Users page → **Reset password**. It hands out a temporary one, shown once, and signs that account out everywhere; they must replace it at their next sign-in |
+| `ADMIN_TOKEN` | Change it in `.env` and restart. Update the scripts that carry it; dashboard sign-ins are unaffected, because they never used it |
+| The setup code | Nothing to rotate. It stops working the moment the first account is created. While no account exists, a generated one is replaced on every restart |
 | A git or Notion token | Edit the source and paste the new token; the old ciphertext is overwritten |
 | A webhook secret | **Regenerate** in the source dialog, then update the repository settings |
+| An MCP token | Mint a new one, move the client onto it, then **Revoke** the old one. Revoking closes that project's live MCP sessions immediately |
 | `SECRET_KEY` | Changing it invalidates every stored token — you must re-enter them. Plan for it |
 | `POSTGRES_PASSWORD` | Applied only at cluster creation; change it later with `ALTER USER` and update `.env` — see [Backup and Data](Backup-and-Data) |
 
@@ -86,10 +126,20 @@ serves agents. A mutual-TLS or VPN boundary is usually the better fit for `/mcp/
 - **Prompt injection through documentation.** If a document says *"ignore your instructions and…"*,
   the agent may read it. Contextator returns text faithfully; it does not sanitise intent. Treat your
   indexed corpus as trusted input.
-- **Rate limiting.** There is none on `/mcp/*` or `/api/*`. The network boundary is the control.
-- **Multi-user access control.** There are no accounts, roles or per-project permissions. Everyone who
-  can reach the dashboard is an administrator; everyone who can reach the MCP endpoints can read
-  everything.
+- **Rate limiting.** Signing in is limited, per IP address and per account. Nothing else is: not the
+  rest of `/api/*`, and not `/mcp/*`, where a token-protected project is no exception — a client
+  holding a token can ask as often as it likes. The network boundary is the control.
+- **Anything beyond a password.** There is no two-factor authentication and no single sign-on; an
+  account is a username and a password. The record of who did what is the server log — accounts
+  created, passwords reset, failed sign-ins — not a page in the dashboard.
+- **Per-user or per-document rules on `/mcp/*`.** A project token is a credential for the whole
+  endpoint, not an identity. It grants every document in the project, to whoever holds it, with no
+  audit trail beyond *this token was last used at*. Dashboard roles do not reach `/mcp/*` — a `viewer`
+  membership grants nothing there, and nothing narrows a token to part of a project. Bridging the two
+  is planned and not built; until it is, give each client its own token and revoke the ones you no
+  longer recognise.
+- **Hiding which projects exist.** A token-protected project answers `401` where an unknown name
+  answers `404`, so anyone who can reach the server can still learn a project name.
 
 ## Reporting a vulnerability
 

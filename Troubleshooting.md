@@ -38,6 +38,43 @@ The lockfile was generated on another platform. Regenerate `package-lock.json` o
 
 ---
 
+## Signing in
+
+### The dashboard sends me to `/setup`
+
+This instance has no account yet. The setup code is in the log — `docker compose logs -f` — printed in
+a box at every start until the first account exists. See
+[Accounts and Permissions](Accounts-and-Permissions#first-run-the-setup-code).
+
+### `That setup code is not the one in the server log`
+
+You are reading an older box. A generated code is replaced on every restart, so use the newest one, or
+set `SETUP_CODE` in `.env` and restart to fix it in place. Case, dashes and spacing do not matter.
+
+### Signing in succeeds, then bounces straight back to `/login`
+
+The browser is dropping the session cookie. On a plain-HTTP address — a LAN IP or hostname without TLS
+— set `AUTH_COOKIE_SECURE=0` and restart. Behind a proxy that terminates TLS, set it to `1`.
+
+### `Wrong username or password`, and I am sure it is right
+
+The message is deliberately the same for an unknown username and a wrong password, so first check the
+username exists. If it does, the account may be new with a temporary password that has since been
+reset — ask whoever created it. `Too many failed attempts; this account is locked for a while` means
+the lockout is running: it starts at `AUTH_LOGIN_WINDOW_MIN` minutes and doubles, up to an hour.
+
+### Nobody can sign in at all
+
+See [I forgot my password](FAQ#i-forgot-my-password). Short version: another admin resets it, or
+`ADMIN_TOKEN` does it over the API, or `npm run reset-password -- <username>` on a source install.
+
+### A project I know exists answers `404`
+
+Your account is not a member of it. That is deliberate — no access and no such project answer the same
+way — so ask a `root` or `admin` to add you under **Members** on the project page.
+
+---
+
 ## Sources
 
 ### `Directory is outside the allowed document roots`
