@@ -11,7 +11,7 @@ inside the container.
 ## 1. Start the server
 
 ```bash
-git clone https://github.com/Tunedness/Contextator.git contextator && cd contextator
+git clone https://github.com/Contextator/Contextator.git contextator && cd contextator
 cp .env.example .env
 docker compose up -d
 docker compose logs -f          # wait for "embedding model ready"

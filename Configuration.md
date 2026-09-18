@@ -1,7 +1,7 @@
 # Configuration
 
 Everything is an environment variable. With Compose, put them in `.env` next to `docker-compose.yml`;
-the shipped [`.env.example`](https://github.com/Tunedness/Contextator/blob/main/.env.example) is the
+the shipped [`.env.example`](https://github.com/Contextator/Contextator/blob/main/.env.example) is the
 annotated full list.
 
 Configuration is validated at startup. If something is wrong, the server prints every problem and

@@ -32,7 +32,7 @@ Runs on Linux, macOS and Docker Desktop for Windows (WSL 2 backend).
 ## Docker Compose (recommended)
 
 ```bash
-git clone https://github.com/Tunedness/Contextator.git contextator && cd contextator
+git clone https://github.com/Contextator/Contextator.git contextator && cd contextator
 cp .env.example .env
 ```
 

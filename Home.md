@@ -16,7 +16,7 @@ Ask your agent *"how do we rotate the signing key?"* and it searches your docume
 right paragraph and tells you which file it came from.
 
 ```bash
-git clone https://github.com/Tunedness/Contextator.git contextator && cd contextator
+git clone https://github.com/Contextator/Contextator.git contextator && cd contextator
 cp .env.example .env
 docker compose up -d
 ```
