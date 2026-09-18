@@ -1,0 +1,175 @@
+# Troubleshooting
+
+Start here: the dashboard's top bar tells you whether the database is up and the model is ready, and a
+failing project shows its error verbatim in the detail view. The logs are
+`docker compose logs -f`.
+
+---
+
+## Startup
+
+### The container keeps restarting
+
+The log line above the exit says which process died.
+
+- *"PostgreSQL exited during startup"* — the PostgreSQL output above it explains why. Usually a data
+  directory created by another PostgreSQL major version, or a bind-mounted `CONTEXTATOR_PGDATA_PATH`
+  whose permissions could not be fixed. On Docker Desktop, moving the database back to a named volume
+  is the reliable fix.
+- An invalid configuration — the server prints every problem and exits. Fix `.env` and start again.
+
+### `The database was created with EMBEDDING_DIMENSIONS=… but the current config says …`
+
+You changed the embedding dimensions. Either restore the old value, or start once with
+`RESET_VECTORS=1` (drops every chunk) and re-index everything. See [Embedding Models](Embedding-Models).
+
+### The dashboard says "Model loading" for a long time
+
+The first start downloads ~470 MB. Watch `docker compose logs -f` for `downloading model file` and then
+`embedding model ready`. To download less, set `EMBEDDING_DTYPE=q8` (~120 MB) before the first start.
+On an air-gapped host, pre-populate the models volume and set `EMBEDDING_OFFLINE=1`.
+
+Until the model is ready, indexing and search fail while the rest of the dashboard works.
+
+### `Could not load the sharp module`
+
+The lockfile was generated on another platform. Regenerate `package-lock.json` on Linux, or run
+`npm install --os=linux --cpu=x64 sharp` before building the image.
+
+---
+
+## Sources
+
+### `Directory is outside the allowed document roots`
+
+The path must resolve inside `ALLOWED_DOC_ROOTS` — inside Docker that means `/docs/...`. Either use such
+a path, or mount the folder and add it to `ALLOWED_DOC_ROOTS`, then restart. See
+[Local Directory Source](Local-Directory-Source).
+
+### A git source shows an authentication error
+
+**Test connection** reports the remote's own answer. Check that the token has read access to the
+repository and has not expired. For **Bitbucket app passwords**, put your real username in the
+**Username** field — app passwords do not work with a synthetic username.
+
+### `Subdirectory "…" does not exist in the repository`
+
+The path is relative to the repository root and is checked against the branch you configured. Confirm
+both.
+
+### `Branch "…" was not found on the remote`
+
+Wrong branch name — `master` rather than `main` is the usual cause.
+
+### Adding a private git or Notion source fails on `SECRET_KEY`
+
+Set `SECRET_KEY` (32+ characters, e.g. `openssl rand -hex 32`) and restart. It is required only once a
+source needs to store a token.
+
+### A source that used to work now says the token cannot be decrypted
+
+`SECRET_KEY` changed. Re-enter the token for that source.
+
+### Notion imports nothing
+
+Nothing is shared with the integration yet. In Notion, share the pages or databases with it
+(**… → Connections**). A page shared this way includes its children. See [Notion](Notion).
+
+### Notion says no root could be read
+
+The token is wrong or the root ids are not shared with the integration. Contextator deliberately fails
+here instead of reporting an empty workspace, which would delete every page already imported.
+
+### An upload rejected some files
+
+The response lists what was skipped and why: an extension the source does not index, a dot-directory, a
+name that is not portable across platforms, an entry that would escape the destination, or a size cap.
+Adjust the source's file types, or the limits in [Configuration](Configuration).
+
+---
+
+## Indexing
+
+### A project is stuck in `indexing`
+
+Live job state lives in memory, so a restart mid-run can leave the status behind. Press **Re-index** —
+the run is incremental and resumes cheaply, and the status is rewritten.
+
+### The project is `error` but most documents are there
+
+One source failed and the rest indexed. The message reads `2/3 sources synced; <name>: <reason>`, and
+the failing source's row carries the full error. Fix it and press **Sync** on that row. Documents from a
+source that could not be read are never deleted.
+
+### Documents disappeared
+
+Either the files really are gone from the source (a deleted file is removed from the index on the next
+run), or you changed the file-type selection so they are no longer indexed. A failing sync does **not**
+delete documents.
+
+### A file is not indexed
+
+Check, in order:
+
+1. Its extension is selected on the source (`.md` and `.mdx` by default; `.txt` is opt-in).
+2. It is not inside a dot-directory, `node_modules`, `dist`, `build`, `vendor` or `__pycache__`.
+3. It does not match `IGNORE_GLOBS`.
+4. It is not empty after the content-type transform — an empty document is skipped.
+5. It is not reached through a symlink pointing outside the source.
+
+### Indexing is slow
+
+Embedding is CPU-bound and one project is indexed at a time. The first run of a large project is the
+expensive one; subsequent runs skip unchanged files. `EMBEDDING_DTYPE=q8` or the smaller
+`Xenova/all-MiniLM-L6-v2` model both speed it up.
+
+---
+
+## Search and clients
+
+### The agent cannot connect
+
+- The project name in the URL must match exactly — `Unknown project "…"` means it does not.
+- From another machine, use the server's address rather than `localhost`, and check the firewall.
+- A browser-based client needs its origin in `ALLOWED_ORIGINS`.
+
+### `search_docs` says the project was indexed with another model
+
+The server's embedding model changed. Re-index the project — the next run is automatically a full one.
+
+### The agent finds nothing
+
+- Confirm the project has documents and chunks in the dashboard.
+- Try `list_topics` to see what was actually indexed.
+- Ask a fuller question: the search is semantic, and a question carries more signal than two keywords.
+- If the documentation is one enormous file with no headings, chunking has little to work with — add
+  headings.
+
+### Results are poor
+
+- With the local model, try `CHUNK_MAX_TOKENS=250` and force a re-index ([Indexing](Indexing)).
+- Split unrelated bodies of knowledge into separate projects.
+- Exclude noise (journals, changelogs, templates) with `IGNORE_GLOBS`.
+- Consider OpenAI embeddings for a large, prose-heavy corpus.
+
+### A webhook returns `401 invalid_signature`
+
+The secret in the repository settings is not the one currently stored. Copy it again from the source
+dialog, or **Regenerate** and paste the new one. See [Push Webhooks](Push-Webhooks).
+
+---
+
+## Getting more detail
+
+```bash
+docker compose logs -f                    # follow everything
+docker compose logs --tail=200 contextator
+curl -s http://localhost:3444/api/health | jq
+```
+
+For verbose per-request logging, set `LOG_LEVEL=debug` and restart. Useful log lines:
+`embedding model ready`, `indexing started`, `indexing finished` (with counts),
+`indexing finished with source errors`, `source sync failed`, `mcp session opened` / `closed`.
+
+If you are stuck, open an issue with: the version from `/api/health`, the relevant log lines, the source
+type involved, and what you expected to happen.
