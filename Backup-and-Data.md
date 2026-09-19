@@ -18,7 +18,7 @@ Where everything is stored, what survives what, and how to back it up.
 | Action | Data |
 |--------|------|
 | `docker compose down` | **Kept** |
-| `docker compose up --build` | **Kept** |
+| `docker compose pull && docker compose up -d` | **Kept** |
 | `docker rm contextator`, image upgrades | **Kept** |
 | `docker compose down -v` | **Deleted** |
 | `docker volume rm contextator-pgdata` | **Deleted** |

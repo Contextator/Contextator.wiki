@@ -5,9 +5,10 @@ application. There is no separate database to install and no migration step: the
 kept up to date on every start.
 
 - [Requirements](#requirements)
-- [Docker Compose (recommended)](#docker-compose-recommended)
+- [Docker Compose with the published image (recommended)](#docker-compose-with-the-published-image-recommended)
+- [Plain `docker run`](#plain-docker-run)
+- [Build the image yourself](#build-the-image-yourself)
 - [The first account](#the-first-account)
-- [Plain Docker](#plain-docker)
 - [Behind a reverse proxy](#behind-a-reverse-proxy)
 - [From source, without Docker](#from-source-without-docker)
 - [Upgrading](#upgrading)
@@ -22,17 +23,21 @@ kept up to date on every start.
 | Docker | Any recent version with Compose v2 (`docker compose`, not `docker-compose`) |
 | Disk | ~1 GB for the image, ~470 MB for the default embedding model (~120 MB with `EMBEDDING_DTYPE=q8`), plus your documents and their vectors |
 | RAM | 2 GB is comfortable; embedding is CPU-bound, not memory-hungry |
-| CPU | Any x86-64 or ARM64 CPU. No GPU is needed or used |
+| CPU | Any x86-64 or ARM64 CPU. No GPU is needed or used. The published image is built for `linux/amd64` and `linux/arm64`, so it runs on Apple Silicon without emulation |
 | Network | Only for the one-time model download and for remote sources (git, Notion). Air-gapped installs are possible — see [Embedding Models](Embedding-Models) |
 
 Runs on Linux, macOS and Docker Desktop for Windows (WSL 2 backend).
 
 ---
 
-## Docker Compose (recommended)
+## Docker Compose with the published image (recommended)
+
+No clone needed — just the compose file and the annotated environment template:
 
 ```bash
-git clone https://github.com/Contextator/Contextator.git contextator && cd contextator
+mkdir contextator && cd contextator
+curl -fsSLO https://raw.githubusercontent.com/Contextator/Contextator/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Contextator/Contextator/main/.env.example
 cp .env.example .env
 ```
 
@@ -51,12 +56,13 @@ docker compose up -d
 docker compose logs -f                # wait for "embedding model ready"
 ```
 
-Open **http://localhost:3444/** and create the first account — see below.
+Open **http://localhost:3444/** and create the first account — see [The first account](#the-first-account).
 
 ### What the compose file does
 
-- Builds and runs one container named `contextator`, publishing `${PORT}:3444`.
-- Creates three volumes that survive `docker compose down`, rebuilds and container removal:
+- Pulls and runs one container named `contextator`, publishing `${PORT}:3444`. The published image is
+  `contextator/contextator`.
+- Creates three volumes that survive `docker compose down`, upgrades and container removal:
   `contextator-pgdata` (the database), `contextator-models` (downloaded models) and
   `contextator-data` (uploaded files, git checkouts, Notion pulls).
 - Mounts `DOCS_HOST_PATH` read-only at `/docs`.
@@ -67,22 +73,42 @@ Inside the container, PostgreSQL listens only on `127.0.0.1` and is not publishe
 
 ---
 
-## Plain Docker
+## Plain `docker run`
 
 Without Compose, mount the same four paths yourself:
 
 ```bash
-docker build -t contextator .
 docker run -d --name contextator -p 3444:3444 \
+  -e SETUP_CODE=whatever-you-like \
   -v contextator-pgdata:/var/lib/postgresql/data \
   -v contextator-models:/app/.cache/models \
   -v contextator-data:/data \
   -v /path/to/your/docs:/docs:ro \
-  -e POSTGRES_PASSWORD=change-me \
-  contextator
+  contextator/contextator
 ```
 
 Add any other settings with `-e` — see [Configuration](Configuration).
+
+---
+
+## Build the image yourself
+
+The compose file above pulls `contextator/contextator`. To build it from source instead — to try a
+change to the `Dockerfile`, or on an architecture the published image does not cover — clone the
+repository and layer the build override on top:
+
+```bash
+git clone https://github.com/Contextator/Contextator.git contextator && cd contextator
+cp .env.example .env
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+`docker-compose.build.yml` builds the image from the checked-out source and tags it
+`contextator/contextator:source` — deliberately not `latest`. Compose's default `pull_policy` is
+`missing`, so a shared tag would make the two workflows clobber each other silently: build once, and a
+later plain `docker compose up -d` would keep running your old local build under the published name
+instead of pulling the real one. Everything else — volumes, environment, ports — is exactly what
+`docker-compose.yml` defines.
 
 ---
 
@@ -182,20 +208,28 @@ npm test           # unit tests
 npm run typecheck
 ```
 
-Requires Node.js 20 or newer (the container ships 22) and a PostgreSQL 16 with the `vector` extension.
+Requires Node.js 22 or newer — the floor in `package.json`'s `engines`, and the version the container ships — and a PostgreSQL 16 with the `vector` extension.
 
 ---
 
 ## Upgrading
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
+Building from source instead: `git pull`, then
+`docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
+
 The schema is brought up to date automatically at startup. Your data is in volumes and is untouched by
-a rebuild. The only upgrade that needs a decision from you is a change of embedding dimensions — see
+an upgrade. The only upgrade that needs a decision from you is a change of embedding dimensions — see
 [Embedding Models](Embedding-Models).
+
+**Tags.** `latest` always points at the newest stable release; `0.1` tracks the latest patch inside the
+`0.1.x` line; `0.1.0` is one exact, immutable release. Pin a versioned tag for anything you upgrade
+deliberately by setting `CONTEXTATOR_TAG` in `.env` (e.g. `CONTEXTATOR_TAG=0.1.0`) — this is read at
+every start, not only the first.
 
 ---
 

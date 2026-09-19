@@ -15,8 +15,12 @@ http://localhost:3444/mcp/my-project
 Ask your agent *"how do we rotate the signing key?"* and it searches your documentation, quotes the
 right paragraph and tells you which file it came from.
 
+No repository clone needed — this pulls the published image, `contextator/contextator`:
+
 ```bash
-git clone https://github.com/Contextator/Contextator.git contextator && cd contextator
+mkdir contextator && cd contextator
+curl -fsSLO https://raw.githubusercontent.com/Contextator/Contextator/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Contextator/Contextator/main/.env.example
 cp .env.example .env
 docker compose up -d
 ```
@@ -55,7 +59,7 @@ Then open **http://localhost:3444/** and create your first project. The whole wa
 | I want to… | Page |
 |------------|------|
 | Get it running and connected in ten minutes | **[Quick Start](Quick-Start)** |
-| Install it properly (Compose, plain Docker, or from source) | [Installation](Installation) |
+| Install it properly (Compose, plain `docker run`, build it yourself, or from source) | [Installation](Installation) |
 | Understand every setting | [Configuration](Configuration) |
 | Learn my way around the dashboard | [Dashboard Tour](Dashboard-Tour) |
 | Give my team accounts, and decide who sees what | [Accounts and Permissions](Accounts-and-Permissions) |

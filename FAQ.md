@@ -167,8 +167,9 @@ copy — include the volume in your backups. See [Backup and Data](Backup-and-Da
 
 ### How do I upgrade?
 
-`git pull && docker compose up -d --build`. The schema updates itself at startup; there is no migration
-command. Data lives in volumes and is kept.
+`docker compose pull && docker compose up -d`. The schema updates itself at startup; there is no
+migration command. Data lives in volumes and is kept. Building from source instead? See
+[Installation](Installation#upgrading).
 
 ### What licence is it under?
 

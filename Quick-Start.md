@@ -10,8 +10,12 @@ inside the container.
 
 ## 1. Start the server
 
+No repository clone needed — this pulls the published image, `contextator/contextator`:
+
 ```bash
-git clone https://github.com/Contextator/Contextator.git contextator && cd contextator
+mkdir contextator && cd contextator
+curl -fsSLO https://raw.githubusercontent.com/Contextator/Contextator/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Contextator/Contextator/main/.env.example
 cp .env.example .env
 docker compose up -d
 docker compose logs -f          # wait for "embedding model ready"
@@ -21,8 +25,9 @@ The first start does two slow things once: it initialises the database, and it d
 model (~470 MB by default; see [Embedding Models](Embedding-Models) for the smaller option). Both are
 stored in Docker volumes, so every later start takes seconds.
 
-By default the folder `./docs` is mounted read-only into the container at `/docs`, and it contains a
-small demo. To use your own documentation instead, set it in `.env` before starting:
+By default the folder `./docs` is mounted read-only into the container at `/docs`; it is created empty
+if it does not exist yet. Point it at your own documentation instead by setting it in `.env` before
+starting:
 
 ```bash
 DOCS_HOST_PATH=/path/to/your/docs
@@ -60,7 +65,7 @@ Press **New project** (or just type `n`).
 | Field | What to enter |
 |-------|---------------|
 | **Project name** | `demo` — lowercase letters, digits, `-` and `_`. This becomes your URL: `/mcp/demo` |
-| **Documentation directory** | `demo` (relative to the allowed root `/docs`, so this means `/docs/demo`) |
+| **Documentation directory** | Point at one of your own subfolders under `/docs` — the host folder from `DOCS_HOST_PATH` is mounted there, so `docs/handbook` on the host is `/docs/handbook` here |
 | **Index now** | Leave it checked |
 
 Press **Create project**. The project appears in the list and its status moves through
@@ -99,7 +104,7 @@ breadcrumbs, and answers from them. If it needs the whole file it calls `read_do
 know what exists at all, it calls `list_topics`. You do not have to tell it which tool to use — the
 server describes itself.
 
-You can verify the endpoint without an agent at all:
+You can verify the endpoint without an agent at all. From a source checkout:
 
 ```bash
 npm install && npm run smoke -- http://localhost:3444/mcp/demo "how do I re-index"

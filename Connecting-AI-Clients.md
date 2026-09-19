@@ -160,7 +160,7 @@ and a search in one never returns documents from the other.
 
 ## Verifying without an agent
 
-A smoke test ships with the repository:
+A smoke test ships with the repository. From a source checkout:
 
 ```bash
 npm install
