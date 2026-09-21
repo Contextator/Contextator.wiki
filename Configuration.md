@@ -41,8 +41,8 @@ People sign in to the dashboard with their own account; these settings shape how
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
-| `POSTGRES_PASSWORD` | `contextator` | Password of the embedded PostgreSQL. Applied when the cluster is first created; changing it later needs `ALTER USER` — see [Backup and Data](Backup-and-Data) |
-| `DATABASE_URL` | – | **Local development only.** The container ignores it and talks to its embedded PostgreSQL |
+| `POSTGRES_PASSWORD` | `contextator` | Password of the embedded PostgreSQL. Applied when the cluster is first created; changing it later needs `ALTER USER` — see [Backup and Data](Backup-and-Data). Unread once `DATABASE_URL` is set, where the credentials are in that URL |
+| `DATABASE_URL` | – (the embedded PostgreSQL) | **Where the database is.** Empty — the shipped default — means the PostgreSQL embedded in the image, which the entrypoint starts and points the application at. Set it and the container starts no PostgreSQL at all and connects to the server you named; required on the `-slim` tags, which carry none. See [Bringing your own PostgreSQL](Installation#bringing-your-own-postgresql), including that its backups become yours. The same line is what `npm run dev` reads when you run from source |
 | `RESET_VECTORS` | `0` | One-time destructive reset when changing embedding dimensions — see [Embedding Models](Embedding-Models) |
 
 ## Storage (Compose only)

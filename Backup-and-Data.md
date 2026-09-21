@@ -26,6 +26,14 @@ Where everything is stored, what survives what, and how to back it up.
 Your own documentation is never modified: `/docs` is mounted read-only and local sources are scanned in
 place.
 
+> **On an installation that set `DATABASE_URL`, the first row is not yours to back up from here.**
+> There is no cluster in the container: `/var/lib/postgresql/data` stays empty (and the `-slim` image
+> has no such mount at all), the `docker exec … pg_dump` commands below reach nothing, and everything
+> the database holds is covered by whatever covers the server you named. The other three rows are
+> unchanged, and `contextator-data` still needs backing up either way — an uploaded source's content is
+> not in the database at all. See
+> [Bringing your own PostgreSQL](Installation#bringing-your-own-postgresql).
+
 ## Storing data in host directories
 
 Instead of named volumes:

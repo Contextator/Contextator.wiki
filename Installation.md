@@ -4,8 +4,14 @@ Contextator ships as **one Docker image** containing PostgreSQL 16 with pgvector
 application. There is no separate database to install and no migration step: the schema is created and
 kept up to date on every start.
 
+If you already run a PostgreSQL — a managed service, an HA pair, a server your backups and monitoring
+already cover — one line of `.env` points the same container at it instead, and a `-slim` tag carries
+the application without a database at all. See
+[Bringing your own PostgreSQL](#bringing-your-own-postgresql).
+
 - [Requirements](#requirements)
 - [Docker Compose with the published image (recommended)](#docker-compose-with-the-published-image-recommended)
+- [Bringing your own PostgreSQL](#bringing-your-own-postgresql)
 - [Plain `docker run`](#plain-docker-run)
 - [Build the image yourself](#build-the-image-yourself)
 - [The first account](#the-first-account)
@@ -85,6 +91,81 @@ Inside the container, PostgreSQL listens only on `127.0.0.1` and is not publishe
 
 ---
 
+## Bringing your own PostgreSQL
+
+**The single container above is the default, and most installations should stay on it.** There is
+nothing to provision, nothing to connect, and one thing to back up. This section is for the
+installations that already have a database.
+
+### The same image, against your server
+
+Put a `DATABASE_URL` in `.env` and run the same compose file:
+
+```bash
+DATABASE_URL=postgres://user:password@db.example.com:5432/contextator
+docker compose up -d
+```
+
+The container then starts **no PostgreSQL of its own**. It connects to the server you named, creates
+and migrates its schema there at startup, and the `contextator-pgdata` volume is created and stays
+empty. Nothing else changes: same image, same command, same volumes for models and materialised
+sources, same everything above.
+
+The startup log says which of the two it chose, with the password cut out of the connection string:
+
+```
+[contextator] database: external — postgres://db.example.com:5432/contextator
+[contextator] the PostgreSQL embedded in this image is not started; backing that database up is yours
+```
+
+### The `-slim` image, which carries no database
+
+Every published tag has a `-slim` twin — `latest-slim`, `0.1-slim`, `0.1.0-slim` — containing the
+application and no PostgreSQL. It is about 336 MB smaller, and on a `-slim` image `DATABASE_URL` is
+required rather than optional: started without one the container **exits immediately** and says what
+it wanted, rather than waiting for a database that was never built into it.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Contextator/Contextator/main/docker-compose.slim.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/Contextator/Contextator/main/.env.example
+# set DATABASE_URL (and SETUP_CODE, DOCS_HOST_PATH) in .env
+docker compose -f docker-compose.slim.yml up -d
+```
+
+`docker-compose.slim.yml` is a complete file rather than an overlay on `docker-compose.yml`, because
+the difference between the two topologies is a mount that has to be *absent* and Compose can only ever
+add mounts, never remove them.
+
+### What the server has to be
+
+| | |
+|---|---|
+| Version | **PostgreSQL 16 or newer** |
+| Extension | **pgvector**, installed or installable by the role in the URL — the first start runs `CREATE EXTENSION IF NOT EXISTS vector`. On a managed service that usually means a role such as `rds_superuser` or `cloudsqlsuperuser`, or enabling the extension on the instance beforehand |
+| Database | One of its own. It may be empty — the schema is created and migrated at every start |
+
+### Backups become yours
+
+`docker exec contextator pg_dump …` ([Backup and Data](Backup-and-Data)) dumps the **embedded**
+database and reaches nothing else, so on this topology everything the database holds — projects,
+documents, embeddings, accounts, sessions, MCP tokens, the audit and query logs — is covered by
+whatever covers your server, and by nothing this image ships. The `contextator-data` volume still
+needs backing up on both topologies: an uploaded source's content is not in the database at all.
+
+### Checking which database an instance is on
+
+Signed in, `GET /api/health` carries `database.mode` — `embedded` or `external` — and for an
+administrator `database.target`, the host, port and database name (never the password).
+
+> **Upgrading from an older `.env`?** `.env.example` used to ship a live
+> `DATABASE_URL=postgres://contextator:contextator@localhost:5432/contextator` for running from source.
+> The container now reads that line where it used to clear it, and it would tell your container not to
+> start its own PostgreSQL and to connect to its own loopback, where nothing is listening. **Clear
+> `DATABASE_URL` in `.env` before upgrading**, unless you are deliberately naming an external database.
+> The container warns about exactly this address in its startup log.
+
+---
+
 ## Plain `docker run`
 
 Without Compose, mount the same four paths yourself:
@@ -101,6 +182,18 @@ docker run -d --name contextator -p 127.0.0.1:3444:3444 \
 
 `-p 127.0.0.1:3444:3444` is the plain-`docker run` spelling of the same default: drop the
 `127.0.0.1:` to publish the port on every interface, deliberately and with something in front of it.
+
+For the `-slim` image there is no cluster volume and `DATABASE_URL` is required:
+
+```bash
+docker run -d --name contextator -p 127.0.0.1:3444:3444 \
+  -e SETUP_CODE=whatever-you-like \
+  -e DATABASE_URL=postgres://user:password@db.example.com:5432/contextator \
+  -v contextator-models:/app/.cache/models \
+  -v contextator-data:/data \
+  -v /path/to/your/docs:/docs:ro \
+  contextator/contextator:latest-slim
+```
 
 Add any other settings with `-e` — see [Configuration](Configuration).
 
@@ -124,6 +217,10 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 later plain `docker compose up -d` would keep running your old local build under the published name
 instead of pulling the real one. Everything else — volumes, environment, ports — is exactly what
 `docker-compose.yml` defines.
+
+The `Dockerfile` has two targets: `full` (the default, with the embedded PostgreSQL) and `slim`
+(the application alone). `docker build .` with no `--target` builds `full`; build the other with
+`docker build --target slim -t contextator/contextator:source-slim .`.
 
 ---
 
