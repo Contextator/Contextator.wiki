@@ -121,8 +121,8 @@ npm install && npm run smoke -- http://localhost:3444/mcp/demo "how do I re-inde
 - **Give the rest of the team accounts.** **Users** in the top-right menu creates them; a `member`
   account reaches only the projects you add it to under **Members** on the project page — see
   [Accounts and Permissions](Accounts-and-Permissions).
-- **Close the endpoint if it should not be public.** A project's MCP endpoint is open to anyone who can
-  reach its URL until you switch **MCP access** to **token required** on the project page — see
-  [Projects](Projects#mcp-access).
+- **Open the endpoint only if it should be public.** A new project requires the token it was created
+  with; **MCP access → Open** on the project page makes it readable by anyone who can reach its URL
+  instead — see [Projects](Projects#mcp-access).
 - **Tune retrieval.** With the local model, `CHUNK_MAX_TOKENS=250` usually retrieves slightly better
   than the default; see [Indexing](Indexing).

@@ -296,9 +296,9 @@ If an instance has no accounts at all, it goes back to asking for a setup code: 
 
 ## What accounts do not cover
 
-Accounts govern the dashboard and the admin API. They do not reach `/mcp/*` at all: an MCP endpoint is
-open, or behind one of that project's own tokens, and neither state knows anything about who you are
-here. A `viewer` membership grants nothing there, and an MCP token grants everything in its project to
+Accounts govern the dashboard and the admin API. They reach `/mcp/*` only in **account required**
+mode: otherwise an endpoint is open, or behind one of that project's own tokens, and neither state
+knows anything about who you are here. A `viewer` membership grants nothing there, and an MCP token grants everything in its project to
 whoever holds it.
 
 Both doors, side by side: [Security](Security).

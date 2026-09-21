@@ -7,9 +7,11 @@ configuration, no API key, no plugin.
 http://localhost:3444/mcp/<project-name>
 ```
 
-The dashboard's **Connect an agent** panel prints every snippet below filled in with the real URL, ready
-to copy — including the `Authorization` header when the project requires a token. Replace `demo` with
-your project name in the examples, and `ctxm_9f3a…` with the token the project page showed you.
+A new project requires a token, so most of the snippets below are the token form: creating a project
+mints its first one and shows it once. The dashboard's **Connect an agent** panel prints every snippet
+filled in with the real URL, ready to copy — including the `Authorization` header when the project
+requires a token. Replace `demo` with your project name in the examples, and `ctxm_9f3a…` with the
+token you were shown.
 
 ---
 
@@ -148,13 +150,17 @@ and a search in one never returns documents from the other.
 
 ## Connecting from another machine
 
-1. Make sure the server is reachable: `HOST=0.0.0.0` (the default) and the port is open.
+1. Make sure the server is reachable from off the host at all: `docker compose` publishes the port on
+   `127.0.0.1` only, so set `CONTEXTATOR_BIND=0.0.0.0` in `.env` and restart — see
+   [Installation](Installation). Leave `HOST=0.0.0.0` as it is; that is the interface inside the
+   container.
 2. Use the server's address, not `localhost`: `http://docs.internal:3444/mcp/demo`.
 3. Behind a reverse proxy, set `PUBLIC_BASE_URL` so the dashboard prints the right URLs, and disable
    response buffering — see [Installation](Installation#behind-a-reverse-proxy).
 
-> **A project is open until you close it.** While its **MCP access** is **open**, anyone who can reach
-> the port can read every document indexed in it. Require a token on the project page, keep the port on
+> **An open project is open to whoever can reach the port.** A new project requires a token, but while
+> a project's **MCP access** is **open**, anyone who can reach the port reads every document indexed in
+> it. Require a token on the project page, keep the port on
 > a private network, or put authentication in front of it — see [Security](Security). Signing in to
 > the dashboard is a separate door: accounts and roles govern `/api/*`, never `/mcp/*`.
 

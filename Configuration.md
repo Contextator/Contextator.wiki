@@ -14,7 +14,8 @@ exits rather than starting in a half-working state.
 | Variable | Default | What it does |
 |----------|---------|--------------|
 | `PORT` | `3444` | The port the application listens on |
-| `HOST` | `0.0.0.0` | Bind address. Set `127.0.0.1` to accept only local connections |
+| `HOST` | `0.0.0.0` | Bind address **inside** the container. Leave it: Docker cannot forward a published port to a process listening only on the container's own loopback. Which host interface the port appears on is `CONTEXTATOR_BIND` below |
+| `CONTEXTATOR_BIND` | `127.0.0.1` | Which host interface `docker compose` publishes the port on (docker-compose only; the application never reads it). The default answers on the machine the container runs on and nowhere else. `0.0.0.0` publishes it on every interface — do that with a TLS-terminating reverse proxy or a VPN in front, and set `TRUST_PROXY` and `PUBLIC_BASE_URL` to match |
 | `LOG_LEVEL` | `info` | `fatal`…`trace`. Per-request logging turns on at `debug` |
 | `PUBLIC_BASE_URL` | – | e.g. `https://docs.example.com`. Used for the URLs shown in the dashboard when behind a proxy |
 | `ALLOWED_ORIGINS` | – | Comma-separated browser origins allowed to call `/mcp/*`. Non-browser clients are always allowed |

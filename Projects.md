@@ -51,17 +51,18 @@ contain `README.md`, and it is how an agent's answer tells you where it came fro
 
 ## MCP access
 
-A project's endpoint is **open** by default: anyone who can reach its URL searches and reads every
-document indexed there, with no account and no token. That is how Contextator has always behaved, and
-upgrading does not change it for a single existing project. The **MCP access** panel on the project
-page is where that changes:
+A new project's endpoint **requires a token**: creating the project mints its first one and shows it
+once, so the endpoint is closed from its first second and you leave the creation dialog holding the
+one thing that opens it. Upgrading an existing instance changes no project it already has — one
+configured **open** stays open, because the agents configured against it were configured against that
+answer. The **MCP access** panel on the project page is where any of it changes:
 
 | Mode | What it means |
 |------|---------------|
+| **token required** | What a new project is born as. Only a client sending `Authorization: Bearer ctxm_…` is answered; everything else gets `401` |
 | **open** | Any client that can reach `http://localhost:3444/mcp/<project-name>` can search and read the project |
-| **token required** | Only a client sending `Authorization: Bearer ctxm_…` is answered; everything else gets `401` |
 
-**Require a token** and **Make open again** need `manager` rights over the project — in practice a
+**Make open again** and **Require a token** need `manager` rights over the project — in practice a
 `root` or `admin` account. Minting and revoking tokens is an editor's; anyone who can see the project
 sees the list of its tokens by name. Who is which:
 [Accounts and Permissions](Accounts-and-Permissions#roles).

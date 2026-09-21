@@ -6,16 +6,26 @@ Read this page before exposing it anywhere else.
 
 ---
 
-## The one thing to know
+## The two things to know
 
-> **A project's MCP endpoint is open by default.** Anyone who can reach `/mcp/<project-name>` can
-> search and read every document indexed in that project — no account, no token.
+> **A new project's MCP endpoint requires a token, and the port is published on `127.0.0.1` only.**
+> A default installation answers on the machine it runs on and nowhere else, and a project created on
+> it needs `Authorization: Bearer ctxm_…` or answers `401`.
 
-That is how Contextator has always behaved, and upgrading does not change it for a single existing
-project. You close an endpoint one project at a time: **MCP access → Require a token** on the project page, after
-which a client must send `Authorization: Bearer ctxm_…` or be answered `401`. See
-[Projects](Projects#mcp-access) for the switch and [Connecting AI Clients](Connecting-AI-Clients) for
-the client side.
+Both are defaults, and both are yours to move — deliberately, in one place each:
+
+- **`CONTEXTATOR_BIND=0.0.0.0`** in `.env` publishes the port on every interface. Do it with a
+  TLS-terminating reverse proxy or a VPN in front — see [Installation](Installation#behind-a-reverse-proxy).
+- **MCP access → Open** on a project page makes that project readable by anyone who can reach its
+  URL. Then anyone who can reach `/mcp/<project-name>` can search and read every document indexed in
+  it — no account, no token. See [Projects](Projects#mcp-access) for the switch and
+  [Connecting AI Clients](Connecting-AI-Clients) for the client side.
+
+**Upgrading changes no project you already have.** A project configured **open** stays open, because
+the agents configured against it were configured against that answer; what moved is the mode a *new*
+project is born in. The upgrade does move the published port, though — see the
+[changelog](https://github.com/Contextator/Contextator/blob/main/CHANGELOG.md) if you reach this
+instance from another machine.
 
 **A token is a credential for the endpoint, not an account.** It carries no identity and no
 per-document rules, so whoever holds it reads everything indexed in that project, and dashboard roles
@@ -41,11 +51,13 @@ neither of them protects `/mcp/*`. A project's own tokens are the only thing tha
    root permissions on every endpoint; treat it like a root password.
 3. **Set `SECRET_KEY`** to 32+ random characters (`openssl rand -hex 32`) before adding a private git
    repository or a Notion integration. Store it somewhere other than your database backup.
-4. **Require a token on the projects that should not be public.** **MCP access → Require a token** on
-   the project page, then **New token** once per client. A project left open is readable by anyone who
-   can reach its URL — see [Projects](Projects#mcp-access).
-5. **Keep the port off the public internet**, or terminate authentication in a reverse proxy — including
-   for the projects you deliberately leave open.
+4. **Leave the token requirement on** for every project that should not be public — it is where a new
+   one starts, and its first token is minted with it and shown once. **New token** on the project page
+   mints one more per client. A project you switch to **open** is readable by anyone who can reach its
+   URL — see [Projects](Projects#mcp-access).
+5. **Leave `CONTEXTATOR_BIND` at `127.0.0.1`** unless something off this machine has to reach the
+   server. When it does, keep the port off the public internet or terminate authentication in a
+   reverse proxy — including for the projects you deliberately leave open.
 6. **Keep `ALLOWED_DOC_ROOTS` narrow.** It is the boundary that decides which directories can be indexed.
 7. **Mount documentation read-only** (`:ro`), as the shipped compose file does.
 8. **Scope source tokens tightly.** A git token needs read access to the documentation repositories, nothing more.
@@ -67,7 +79,8 @@ neither of them protects `/mcp/*`. A project's own tokens are the only thing tha
 | Filesystem access | Local source directories must resolve inside `ALLOWED_DOC_ROOTS`; `..`, escaping symlinks and non-directories are rejected. Git subdirectories are resolved inside the checkout |
 | `read_document` | Serves only paths that were indexed for that project — never an arbitrary filesystem path — capped at 512 KB |
 | Uploads and archives | Extracted into a scratch directory first, then copied with traversal rejection, dot-directory removal, portable-name checks, an extension filter and entry/size caps against decompression bombs |
-| MCP endpoints | Per project: **open** (the default) or **token required**. In `token` mode a request without a live `ctxm_…` bearer is answered `401` with `www-authenticate: Bearer realm="<project>"` |
+| MCP endpoints | Per project: **token required** (what a new project is born as, with its first token minted and shown once), **open**, or **account required**. In `token` mode a request without a live `ctxm_…` bearer is answered `401` with `www-authenticate: Bearer realm="<project>"` |
+| The published port | `docker compose` publishes `3444` on `127.0.0.1` only, so a default installation is not reachable from the network the host is on. `CONTEXTATOR_BIND=0.0.0.0` publishes it on every interface; `HOST` inside the container stays `0.0.0.0`, which is what Docker forwards the published port to |
 | MCP tokens | 256 bits of randomness, stored only as a sha256 hash — shown once when minted and never recoverable. Scoped to one project, revocable, and the list keeps only the name, the leading characters and a last-used time |
 | Browser requests to `/mcp/*` | `Origin` validated in **both** modes (DNS-rebinding protection). Command-line clients send no `Origin` and are always allowed |
 | Project isolation | Every query is scoped by project; a session issued for one project is rejected on another. Deleting a project, revoking one of its tokens, or switching it to **token required** closes its open sessions at once, rather than at the client's next request |
@@ -103,7 +116,8 @@ Note that most MCP clients cannot send Basic credentials, so a proxy like this s
 more than it serves agents — and the dashboard already asks for an account, so a second prompt in
 front of it buys little. For `/mcp/*` itself a project token is the better fit, because it is an
 ordinary `Authorization` header that MCP clients do know how to set. Keep the proxy, or a mutual-TLS
-or VPN boundary, for the projects you deliberately leave open.
+or VPN boundary, for the projects you deliberately leave open — and for any instance whose port you
+have published beyond `127.0.0.1`.
 
 Behind a terminating proxy, set `AUTH_COOKIE_SECURE=1` rather than relying on `X-Forwarded-Proto`.
 

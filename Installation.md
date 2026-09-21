@@ -46,8 +46,15 @@ Edit `.env` — at minimum, point it at your documentation:
 ```bash
 DOCS_HOST_PATH=/path/to/your/docs     # mounted read-only at /docs in the container
 PORT=3444                             # host port
+CONTEXTATOR_BIND=127.0.0.1            # which host interface that port is published on
 SETUP_CODE=                           # optional: pick the first-run code yourself
 ```
+
+**The port is published on `127.0.0.1` only.** The dashboard and every MCP endpoint answer on the
+machine the container runs on and nowhere else, so an installation on a laptop or an office server
+does not appear on the network it happens to be plugged into. To publish it on the network
+deliberately, set `CONTEXTATOR_BIND=0.0.0.0` and put a TLS-terminating reverse proxy or a VPN in
+front of it — see [Behind a reverse proxy](#behind-a-reverse-proxy) and [Security](Security).
 
 Then:
 
@@ -60,13 +67,18 @@ Open **http://localhost:3444/** and create the first account — see [The first 
 
 ### What the compose file does
 
-- Pulls and runs one container named `contextator`, publishing `${PORT}:3444`. The published image is
-  `contextator/contextator`.
+- Pulls and runs one container named `contextator`, publishing `${CONTEXTATOR_BIND}:${PORT}:3444` —
+  `127.0.0.1:3444:3444` unless you change either. The published image is `contextator/contextator`.
 - Creates three volumes that survive `docker compose down`, upgrades and container removal:
   `contextator-pgdata` (the database), `contextator-models` (downloaded models) and
   `contextator-data` (uploaded files, git checkouts, Notion pulls).
 - Mounts `DOCS_HOST_PATH` read-only at `/docs`.
 - Restarts the container unless you stopped it (`restart: unless-stopped`).
+
+`HOST` inside the container stays `0.0.0.0` and should be left there: that is the interface the
+application listens on *inside* the container, and Docker cannot forward a published port to a
+process that listens only on the container's own loopback. Which host interface the port appears on
+is `CONTEXTATOR_BIND`, and nothing else.
 
 Inside the container, PostgreSQL listens only on `127.0.0.1` and is not published — see
 [Backup and Data](Backup-and-Data) for how to reach it when you need to.
@@ -78,7 +90,7 @@ Inside the container, PostgreSQL listens only on `127.0.0.1` and is not publishe
 Without Compose, mount the same four paths yourself:
 
 ```bash
-docker run -d --name contextator -p 3444:3444 \
+docker run -d --name contextator -p 127.0.0.1:3444:3444 \
   -e SETUP_CODE=whatever-you-like \
   -v contextator-pgdata:/var/lib/postgresql/data \
   -v contextator-models:/app/.cache/models \
@@ -86,6 +98,9 @@ docker run -d --name contextator -p 3444:3444 \
   -v /path/to/your/docs:/docs:ro \
   contextator/contextator
 ```
+
+`-p 127.0.0.1:3444:3444` is the plain-`docker run` spelling of the same default: drop the
+`127.0.0.1:` to publish the port on every interface, deliberately and with something in front of it.
 
 Add any other settings with `-e` — see [Configuration](Configuration).
 
@@ -146,9 +161,10 @@ Everything after that — more accounts, roles, per-project members — is on
 
 ## Behind a reverse proxy
 
-A project's MCP endpoint is **open** unless you require a token on it ([Security](Security)). If the
-server is reachable by anyone you do not trust, close the projects that should not be public and
-terminate authentication in front of the rest.
+Publishing this server beyond the machine it runs on — `CONTEXTATOR_BIND=0.0.0.0` — is the moment to
+put a proxy in front of it. A new project's MCP endpoint requires a token, but a project you have
+deliberately made **open** is readable by anyone who can reach its URL ([Security](Security)), so
+close the projects that should not be public and terminate authentication in front of the rest.
 
 Three things to get right:
 

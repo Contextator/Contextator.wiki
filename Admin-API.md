@@ -140,7 +140,7 @@ would say something untrue.
 | Method & path | Description |
 |---------------|-------------|
 | `GET /api/projects` | All projects with counts, `mcpUrl` and the live indexing `job` |
-| `POST /api/projects` | `{ "name": "demo", "rootPath": "/docs/demo", "index": true }` → `201`. `rootPath` is optional and creates a first local source |
+| `POST /api/projects` | `{ "name": "demo", "rootPath": "/docs/demo", "index": true }` → `201`. `rootPath` is optional and creates a first local source. The project is created with `mcpAuth: "token"` and its first token is minted with it: the response carries `mcpToken: { token, secret }`, and `secret` is returned this once and never again |
 | `GET /api/projects/:id/status` | One project plus its job |
 | `POST /api/projects/:id/reindex?force=true` | Queue a run → `202 { job }` |
 | `GET /api/projects/:id/runs` | Recent index runs, newest first |
@@ -179,7 +179,7 @@ job carries `queue.aheadProjectName`.
 | `GET /api/projects/:id/mcp-tokens` | The project's live tokens: `id`, `name`, `prefix`, `createdAt`, `lastUsedAt`. The secret itself is never returned |
 | `POST /api/projects/:id/mcp-tokens` | `{ "name": "claude-code" }` → `201 { token, secret }`. **`secret` is the only time the token is readable** |
 | `DELETE /api/projects/:id/mcp-tokens/:tokenId` | Revoke it → `204`, closing the project's open MCP sessions |
-| `PATCH /api/projects/:id/mcp-auth` | `{ "mode": "open" \| "token" }` → `{ "mcpAuth" }`. Switching to `token` also closes the project's open sessions |
+| `PATCH /api/projects/:id/mcp-auth` | `{ "mode": "open" \| "token" \| "account" }` → `{ "mcpAuth" }`. Switching away from `open` also closes the project's open sessions |
 
 `GET /api/projects` reports the current mode as `mcpAuth`. Closing an endpoint and minting a token:
 

@@ -42,10 +42,10 @@ repository.
 
 ### Is the MCP endpoint protected?
 
-It can be, one project at a time. A project is **open** by default — anyone who can reach its URL
-reads everything indexed there — and the **MCP access** panel on the project page switches it to
-**token required**, after which a client must send `Authorization: Bearer ctxm_…` or be answered
-`401`. Tokens are minted in the same panel and shown exactly once.
+It is, and you decide per project. A new project **requires a token**: its first one is minted with
+the project and shown exactly once, and a client must send `Authorization: Bearer ctxm_…` or be
+answered `401`. The **MCP access** panel on the project page is where you mint more, or make the
+endpoint **open** — anyone who can reach its URL then reads everything indexed there.
 
 What a token gives you is access to that endpoint, not an identity: it carries no per-document rules,
 so whoever holds it reads every document in the project, and dashboard roles do not reach `/mcp/*`.

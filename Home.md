@@ -36,9 +36,9 @@ Then open **http://localhost:3444/** and create your first project. The whole wa
   `/mcp/mobile`. Separate documents, separate embeddings, separate everything.
 - **Many sources per project.** A local directory *and* two git repositories *and* an uploaded vault
   *and* a Notion workspace — merged into one searchable endpoint, each under its own name.
-- **Open or closed, per project.** An endpoint is open by default, as it has always been; one switch
-  puts it behind a bearer token that your client sends as an ordinary header. See
-  [Security](Security).
+- **Closed or open, per project.** A new endpoint requires a bearer token — minted with the project
+  and shown once — which your client sends as an ordinary header; one switch makes it open to anyone
+  who can reach the URL instead. See [Security](Security).
 - **Accounts, not a shared password.** Everyone signs in as themselves; `root` and `admin` reach every
   project, and a `member` reaches only the ones you add it to, as a viewer or an editor. See
   [Accounts and Permissions](Accounts-and-Permissions).

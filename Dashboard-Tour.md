@@ -98,9 +98,10 @@ list read-only. A note at the foot of the panel repeats that membership governs 
 MCP endpoint. See [Accounts and Permissions](Accounts-and-Permissions#members-of-one-project).
 
 ### MCP access
-A pill says whether this project's endpoint is **open** — the default, readable by anyone who can reach
-the URL — or **token required**. **Require a token** / **Make open again** flips it; **New token** mints
-one and shows its secret once, and **Revoke** cuts its client off mid-session. Each row shows a token's
+A pill says whether this project's endpoint is **token required** — what a new project is born as — or
+**open**, readable by anyone who can reach the URL. The buttons flip it; **New token** mints one and
+shows its secret once, and **Revoke** cuts its client off mid-session. A project's first token is
+minted with the project itself and shown in the same way. Each row shows a token's
 name, its leading characters, and when it was last used. Buttons you are not allowed to press are not
 drawn: flipping the mode needs `manager` rights over the project, minting and revoking an editor's. See
 [Projects](Projects#mcp-access).
