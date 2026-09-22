@@ -80,13 +80,13 @@ synced, and its own status. Each row carries:
 
 | Action | Available for | What it does |
 |--------|---------------|--------------|
-| **Test** | git, Notion | Checks the connection without indexing anything |
+| **Test** | git, Notion, Confluence, documentation site | Checks the connection without indexing anything |
 | **Sync** | all | Queues an index run (every source syncs at the start of one) |
 | **Edit** / **Files** | all | Opens the source dialog; for uploads, lists and manages the stored files |
 | **Delete** | all | Removes the source, its documents and its files. Click twice to confirm |
 
 **Add source** opens a dialog with one tab per kind — Local directory, Git repository, Upload files,
-Obsidian vault, Notion. See [Document Sources](Document-Sources).
+Obsidian vault, Notion, Confluence, Documentation site. See [Document Sources](Document-Sources).
 
 ### Members
 Who reaches this project, beyond the `root` and `admin` accounts that reach every project and are

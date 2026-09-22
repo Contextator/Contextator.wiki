@@ -15,6 +15,7 @@
   - [Uploads](Upload-Source)
   - [Obsidian Vaults](Obsidian-Vaults)
   - [Notion](Notion)
+  - [Confluence](Confluence)
   - [Documentation Site](Documentation-Site-Source)
 - [Content Types](Content-Types)
 - [Indexing](Indexing)

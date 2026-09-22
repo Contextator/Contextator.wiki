@@ -153,7 +153,8 @@ delete documents.
 
 Check, in order:
 
-1. Its extension is selected on the source (`.md` and `.mdx` by default; `.txt` is opt-in).
+1. Its extension is selected on the source (`.md` and `.mdx` by default; `.txt`, `.html`/`.htm`,
+   `.csv`, `.docx` and `.pdf` are opt-in, and `.yaml`/`.yml`/`.json` only under the OpenAPI content type).
 2. It is not inside a dot-directory, `node_modules`, `dist`, `build`, `vendor` or `__pycache__`.
 3. It does not match `IGNORE_GLOBS`.
 4. It is not empty after the content-type transform — an empty document is skipped.

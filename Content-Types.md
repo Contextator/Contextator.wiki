@@ -9,6 +9,7 @@ Markdown.
 | **Plain Markdown / text** | Everything normal | Nothing |
 | **Obsidian vault** | An Obsidian vault, however it arrived | Rewrites `[[wikilinks]]`, callouts and comments — see [Obsidian Vaults](Obsidian-Vaults) |
 | **Notion export** | A Notion *Export → Markdown & CSV* zip | Strips the 32-character page id Notion appends to file and folder names, and fixes the links pointing at them |
+| **OpenAPI / Swagger** | A source holding API specifications | Reads `.yaml`, `.yml` and `.json` as specifications and turns **one file into one document per operation** |
 
 The transform runs on the way into the chunker. **Your files are never modified** — not the mounted
 folder, not the git checkout, not the uploaded tree.
@@ -42,6 +43,29 @@ For the live API route instead of a zip, see [Notion](Notion).
 
 ---
 
+## OpenAPI / Swagger
+
+This is the one content type that does something a transform cannot: it says a file is **not one
+document**. A specification becomes one document per `(method, path)` pair, because that is the unit an
+agent asks about — nobody searches for "the API", they search for "how do I delete a pet", and a single
+4 000-line document that contains the answer three hundred times over retrieves for every question and
+answers none of them.
+
+It is also why this is a content type rather than a file type. A `.pdf` is a PDF whatever anyone
+believes about it, so it is read by its extension. A `.yaml` is not anything in particular — a CI
+config, a Helm values file, a test fixture — so no extension can imply this reader. The operator
+choosing this content type is the only thing that can, which is why **`.yaml`, `.yml` and `.json` are
+selectable only under it**: a plain source cannot be talked into parsing its lockfile as an API.
+
+Two details worth knowing:
+
+- **Only the structured files expand.** A `README.md` sitting beside the specifications is an ordinary
+  Markdown document and stays on the one-file-one-document path.
+- **A specification that cannot be parsed is refused by name**, the way an unconvertible `.pdf` is: the
+  reason is shown on the source's row and the rest of the source indexes normally.
+
+---
+
 ## Changing the content type later
 
 Just edit the source and pick another one. There is a subtlety Contextator handles for you:
@@ -58,5 +82,7 @@ Changing anything else does not.
 
 - The dashboard's **Obsidian vault** tab selects the Obsidian content type for you.
 - A Notion export zip needs **Upload files** with **Notion export** selected — the tab does not imply it.
+- **OpenAPI / Swagger** must be chosen deliberately; nothing infers it, and it is what makes `.yaml`,
+  `.yml` and `.json` selectable in **File types** at all.
 - If in doubt, leave it on **Plain Markdown / text**. The transforms only help when the syntax is
   actually present; they never improve ordinary Markdown.

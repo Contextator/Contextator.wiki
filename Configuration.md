@@ -104,9 +104,9 @@ and says which on the source's row. The other two are obeyed throughout a run ra
 | Variable | Default | What it does |
 |----------|---------|--------------|
 | `EMBEDDING_PROVIDER` | `local` | `local` (CPU, no API key) or `openai` |
-| `EMBEDDING_MODEL` | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` | Any transformers.js feature-extraction model. English-only and faster: `Xenova/all-MiniLM-L6-v2` |
+| `EMBEDDING_MODEL` | `Xenova/multilingual-e5-small` | Any transformers.js feature-extraction model. English-only and faster: `Xenova/all-MiniLM-L6-v2`. Both are 384-d — see [Embedding Models](Embedding-Models) |
 | `EMBEDDING_DIMENSIONS` | `384` | **Must match the model.** `1536` for `text-embedding-3-small` |
-| `EMBEDDING_DTYPE` | `fp32` | `q8` downloads a ~4× smaller quantized model |
+| `EMBEDDING_DTYPE` | `fp32` | The artefact to download: `fp32` (~470 MB), `fp16` (~235 MB) or `q8` (quantized, ~120 MB). All three exist for the models named above; a model without the artefact for the dtype you pick fails the download with a 404 |
 | `EMBEDDING_BATCH_SIZE` | `16` | Chunks embedded per batch |
 | `MODEL_CACHE_DIR` | `.cache/models` | `/app/.cache/models` inside the container |
 | `EMBEDDING_OFFLINE` | `0` | `1` forbids model downloads (air-gapped hosts with a pre-populated cache) |

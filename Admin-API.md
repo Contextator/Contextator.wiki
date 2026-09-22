@@ -52,8 +52,8 @@ curl -s $API/health | jq
   "uptimeSec": 3610,
   "db": "up",
   "embeddings": {
-    "id": "local:Xenova/paraphrase-multilingual-MiniLM-L12-v2:fp32",
-    "provider": "local", "model": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+    "id": "local:Xenova/multilingual-e5-small:fp32:\"query: \"+\"passage: \"",
+    "provider": "local", "model": "Xenova/multilingual-e5-small",
     "dimensions": 384, "dtype": "fp32", "ready": true
   },
   "sessions": { "total": 2, "streamable": 2, "sse": 0 },

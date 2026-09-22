@@ -21,8 +21,11 @@ No. It ships inside the container, listening only on the container's loopback in
 
 ### Which file types are indexed?
 
-Markdown (`.md`), MDX (`.mdx`) and, if you enable it per source, plain text (`.txt`). PDFs, Office
-documents and images are not indexed.
+Markdown (`.md`) and MDX (`.mdx`) by default, and — if you enable them per source — plain text
+(`.txt`), HTML (`.html`/`.htm`), CSV (`.csv`), Word (`.docx`) and PDF (`.pdf`). Everything becomes
+Markdown on the way in. `.yaml`, `.yml` and `.json` are readable only under the **OpenAPI / Swagger**
+content type. Images, audio, video and other binaries are not indexed, and there is no OCR — a scanned
+PDF is refused by name rather than indexed empty.
 
 ### Can one project have several sources?
 

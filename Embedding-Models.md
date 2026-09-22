@@ -10,10 +10,10 @@ can use OpenAI instead if you prefer.
 
 | | |
 |---|---|
-| Model | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` |
+| Model | `Xenova/multilingual-e5-small` |
 | Dimensions | 384 |
-| Languages | Many, including Turkish. A question mostly will not cross the boundary between two, so ask in the language of the page that answers it |
-| Download | ~470 MB once (`fp32`), cached in a Docker volume |
+| Languages | 100, including Turkish. Ask in the language the answer is written in: matching across languages is a measured limit of the model, not a switch |
+| Download | ~470 MB once (`fp32`), cached in a Docker volume. `fp16` is ~235 MB and `q8` ~120 MB |
 | Runs on | CPU. No GPU is used or needed |
 
 ### Smaller and faster options
@@ -21,6 +21,13 @@ can use OpenAI instead if you prefer.
 ```bash
 EMBEDDING_DTYPE=q8                       # same model, ~120 MB, quantized
 ```
+
+The default model is trained for **retrieval** — a question and the passage that answers it — rather
+than for paraphrase similarity, and it reads 512 tokens where the previous default read 128. It is an
+asymmetric model: the server prefixes a query with `query: ` and a passage with `passage: ` before
+embedding either, which is how the model was trained. Those prefixes are part of the embeddings
+identity stamped on each project, so `/health` reports the model as
+`local:Xenova/multilingual-e5-small:fp32:"query: "+"passage: "`.
 
 ```bash
 EMBEDDING_MODEL=Xenova/all-MiniLM-L6-v2  # English-only, ~90 MB, also 384 dimensions
@@ -48,7 +55,7 @@ local.
 
 ## Changing the model
 
-### Same dimensions (e.g. between the two MiniLM models)
+### Same dimensions (e.g. between the 384-dimension local models)
 
 1. Change `EMBEDDING_MODEL`.
 2. Restart.
@@ -79,13 +86,28 @@ Either set EMBEDDING_DIMENSIONS=384, or start once with RESET_VECTORS=1
 
 ## How search actually works
 
+Search is **hybrid**: meaning and exact wording are searched at once and fused by rank.
+
 1. Your question is embedded with the same model that indexed the documents.
-2. PostgreSQL finds the nearest chunks by cosine similarity, using an HNSW index, scoped to that project.
+2. PostgreSQL runs two rankings scoped to that project — nearest chunks by cosine similarity over an
+   HNSW index, and a `tsvector` keyword match over a GIN index — and combines them with reciprocal rank
+   fusion, so an environment variable finds its page as readily as a question does.
 3. The top matches are returned with their file path, heading breadcrumb and score.
 
-Scores are cosine similarities: higher is better, and values in the 0.4–0.8 range are typical for a good
-match on documentation. They are comparable within one project and one model, and meaningless across
-different models.
+Scores are cosine similarities: higher is better, and with the default model they sit high and close
+together. On the shipped configuration the mean score is `0.881`, and a **wrong** hit sits only about
+`0.02` below a correct one. A score is therefore not a truth signal, and nothing in the product reads
+one to decide anything.
+
+The relevance floor, `SEARCH_SCORE_FLOOR=0.82` by default, was measured against something else
+entirely: questions with **nothing to do with your documentation**, whose top hits reach only `0.829`,
+where the lowest top hit of a real question is `0.833`. That gap is the whole of what the floor claims.
+What it does **not** catch is a question shaped like your product whose answer is simply not written
+down — those score exactly where real questions score, and no threshold separates them. Below the floor
+`search_docs` answers *no good match* rather than handing over a hit an agent would cite.
+
+Scores are comparable within one project and one model, and meaningless across different models — change
+`EMBEDDING_MODEL` and the floor has to be re-measured with `npm run eval`.
 
 ## Air-gapped installations
 

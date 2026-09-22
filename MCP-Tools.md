@@ -11,23 +11,32 @@ telling the agent which tool to call.
 
 ## `search_docs`
 
-Semantic search over the project's chunks.
+Hybrid search over the project's chunks: meaning and exact wording are searched at once and fused by
+rank, so `HALYARD_DISPATCH_TIMEOUT` finds its page as readily as a question does.
 
 | Argument | Type | Default |
 |----------|------|---------|
 | `query` | string (1–2000 characters) | required |
 | `limit` | integer 1–20 | 5 |
+| `source` | string (≤64 characters) — one source name, the first segment of the paths `list_topics` shows | every source |
+| `path_prefix` | string (≤512 characters) — e.g. `handbook/operations` | the whole project |
+| `version` | string (1–64 characters) — an exact release label as the project set it, e.g. `v3` | every version |
+
+The last three narrow the search and are all optional; omitting them searches everything, as it always
+did. An unknown `source` or `version` is answered with the ones this project actually has, never with an
+empty page — there is no ordering and no `latest`. A `path_prefix` that is not usable is answered the
+same way, with an example.
 
 Returns ranked excerpts, each with its file path, heading breadcrumb and similarity score:
 
 ```
 Found 3 results for "how do I rotate the signing key" in project "handbook":
 
-### 1. runbooks/keys.md — Runbooks > Signing keys > Rotation (score 0.612)
+### 1. runbooks/keys.md — Runbooks > Signing keys > Rotation (score 0.871)
 Rotate the signing key by generating a new pair with `keytool`, publishing the public
 half to the JWKS endpoint, and keeping the previous key active for 24 hours…
 
-### 2. security/policy.md — Security > Key material (score 0.488)
+### 2. security/policy.md — Security > Key material (score 0.842)
 …
 ```
 
@@ -39,11 +48,18 @@ the right section directly.
 - The project has nothing indexed yet → a message saying so, and to index it.
 - The project was indexed with a different embedding model → an error asking you to re-index, rather
   than confidently wrong matches.
-- No match → a suggestion to rephrase or call `list_topics`.
+- Nothing clears the relevance floor, a cosine similarity of `0.82` by default → *no good match* and a
+  pointer at `list_topics`, rather than the least bad hit it found. See
+  [Embedding Models](Embedding-Models) for what the numbers mean.
 
 ## `list_topics`
 
-No arguments. Returns everything the project holds, grouped by directory:
+| Argument | Type | Default |
+|----------|------|---------|
+| `cursor` | string (≤2048 characters) — the `next_cursor` a previous listing ended with | start at the beginning |
+| `limit` | integer 1–1000 — documents per page | 200 |
+
+Returns the project's documents grouped by source and directory:
 
 ```
 Project "handbook": 84 documents, 412 chunks
@@ -59,7 +75,11 @@ api/reference/ — 31 documents, 180 chunks
 ```
 
 Useful to an agent that wants to know what exists before searching, and to you when you want to check
-what was actually indexed. Very large listings are truncated with a note pointing back at `search_docs`.
+what was actually indexed.
+
+**It is paginated, not truncated.** One call returns 200 documents unless `limit` says otherwise (at
+most 1 000); when more remain the answer ends with a `next_cursor` value to pass back as `cursor` for
+the following page. A cursor this tool did not issue is refused by name rather than silently restarted.
 
 A source's `language` appears only when one is set on that source (the **Language** field of the source
 form — see [Document Sources](Document-Sources)). It is how an agent finds out which language to write a
@@ -67,9 +87,12 @@ query in on a multi-language project; see *Ask in the documentation's language* 
 
 ## `read_document`
 
-| Argument | Type |
-|----------|------|
-| `path` | string — exactly as shown by `search_docs` or `list_topics` |
+| Argument | Type | Default |
+|----------|------|---------|
+| `path` | string (1–1024 characters) — exactly as shown by `search_docs` or `list_topics` | required |
+| `heading` | string — a heading breadcrumb out of a search result, e.g. `Guide > Install > Docker` | the whole document |
+| `from`, `to` | integer — a chunk range, 0-based and inclusive | the whole document |
+| `max_tokens` | integer 200–20000 | 4000 |
 
 Returns the full Markdown of one file:
 
@@ -83,9 +106,12 @@ Title: Authentication
 …
 ```
 
-Only paths that were **indexed for that project** are served — never an arbitrary filesystem path.
-Output is capped at 512 KB, with an explicit note when a file is truncated. If the file was deleted from
-disk after indexing, the tool says so and asks for a re-index.
+Pass `heading` with a breadcrumb from a search result to read only that section and the subsections
+under it, or `from`/`to` for a chunk range — either is far cheaper than a whole page.
+
+Only paths that were **indexed for that project** are served — never an arbitrary filesystem path. The
+file is served from the database rather than the disk, so it still reads after the file moved. Output is
+capped at `max_tokens`, and the note says where it cut and how to ask for the rest.
 
 ---
 

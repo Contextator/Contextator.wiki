@@ -77,7 +77,7 @@ neither of them protects `/mcp/*`. A project's own tokens are the only thing tha
 | Webhook endpoint | Each git source has its own secret; the provider's signature is verified against the raw body **before** anything is queued |
 | Stored source tokens | Git and Notion credentials are encrypted with AES-256-GCM under `SECRET_KEY`; never returned by the API, never shown again. Credentials pasted into a repository URL are stripped before storage |
 | Filesystem access | Local source directories must resolve inside `ALLOWED_DOC_ROOTS`; `..`, escaping symlinks and non-directories are rejected. Git subdirectories are resolved inside the checkout |
-| `read_document` | Serves only paths that were indexed for that project — never an arbitrary filesystem path — capped at 512 KB |
+| `read_document` | Serves only paths that were indexed for that project — never an arbitrary filesystem path — capped at `max_tokens` (default 4000) |
 | Uploads and archives | Extracted into a scratch directory first, then copied with traversal rejection, dot-directory removal, portable-name checks, an extension filter and entry/size caps against decompression bombs |
 | MCP endpoints | Per project: **token required** (what a new project is born as, with its first token minted and shown once), **open**, or **account required**. In `token` mode a request without a live `ctxm_…` bearer is answered `401` with `www-authenticate: Bearer realm="<project>"` |
 | The published port | `docker compose` publishes `3444` on `127.0.0.1` only, so a default installation is not reachable from the network the host is on. `CONTEXTATOR_BIND=0.0.0.0` publishes it on every interface; `HOST` inside the container stays `0.0.0.0`, which is what Docker forwards the published port to |
