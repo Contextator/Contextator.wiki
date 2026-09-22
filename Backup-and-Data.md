@@ -61,10 +61,12 @@ directory, switch that one mount back to a volume.
 **One command, and it takes more than the database.**
 
 ```bash
-docker exec contextator sh -c 'mkdir -p /data/backups'
 docker exec contextator npm run backup -- /data/backups/contextator-$(date +%F).tar.gz
 docker cp contextator:/data/backups/contextator-$(date +%F).tar.gz .
 ```
+
+The command creates the directory it is given. Restoring needs one more line, because `docker cp`
+does not create anything — see below.
 
 Copy that file off this machine. A backup sitting on the same disk as the thing it backs up is a
 rollback, not a backup.
@@ -183,14 +185,16 @@ docker cp contextator:/data/backups/pre-pg17.tar.gz .
 docker compose down
 
 PGVOL=${CONTEXTATOR_PGDATA_VOLUME:-contextator-pgdata}   # whatever your .env names; default shown
-docker volume inspect "$PGVOL" >/dev/null                # has to exist; see the warning below
-docker volume create "$PGVOL-pg16"
-docker run --rm -v "$PGVOL":/from -v "$PGVOL-pg16":/to alpine sh -c 'cp -a /from/. /to/'
 
-# Do not run the next line until this one prints 16.
-docker run --rm -v "$PGVOL-pg16":/to alpine cat /to/PG_VERSION
-
-docker volume rm "$PGVOL" && docker volume create "$PGVOL"
+# One chain: if any link fails — the volume is not there, the copy is short, the copy is not a
+# PostgreSQL 16 cluster — the deletion at the end is never reached. Paste the whole block.
+docker volume inspect "$PGVOL" >/dev/null &&
+  docker volume create "$PGVOL-pg16" &&
+  docker run --rm -v "$PGVOL":/from -v "$PGVOL-pg16":/to alpine sh -c 'cp -a /from/. /to/' &&
+  [ "$(docker run --rm -v "$PGVOL-pg16":/to alpine cat /to/PG_VERSION 2>/dev/null)" = "16" ] &&
+  docker volume rm "$PGVOL" &&
+  docker volume create "$PGVOL" ||
+  echo "STOPPED: the old cluster was not copied and verified. Nothing has been deleted."
 
 # 3. Pull the new image. It creates a fresh, empty cluster.
 docker compose pull && docker compose up -d
@@ -203,12 +207,14 @@ docker exec contextator npm run restore -- /data/backups/pre-pg17.tar.gz
 docker compose restart contextator
 ```
 
-> **`docker volume inspect` and the `PG_VERSION` line are the two that stop this going wrong.**
-> `docker run -v <name>:/from` **creates an empty volume** when that name does not exist and says
-> nothing about it, so a typo or a `CONTEXTATOR_PGDATA_VOLUME` you forgot about would copy nothing
-> into your parked volume — and the line after it deletes the only real copy. If you store the
-> database in a host directory (`CONTEXTATOR_PGDATA_PATH`) there is no volume: copy that directory
-> aside with `cp -a` on the host, check it, and empty it instead.
+> **`docker volume inspect` and the `PG_VERSION` comparison are the two that stop this going wrong,
+> and they are inside the `&&` chain so that pasting the block is safe.** `docker run -v <name>:/from`
+> **creates an empty volume** when that name does not exist and says nothing about it, so a typo or a
+> `CONTEXTATOR_PGDATA_VOLUME` you forgot about would copy nothing into your parked volume — and the
+> line after it would delete the only real copy. If the chain stops you will see
+> `STOPPED: …` and nothing will have been deleted. If you store the database in a host directory
+> (`CONTEXTATOR_PGDATA_PATH`) there is no volume: copy that directory aside with `cp -a` on the host,
+> check it, and empty it instead.
 
 Have `.env` in front of you: step 4 needs the same `SECRET_KEY`. Most of the time is the vector index
 being rebuilt, so allow for it on a large instance. Going the other way — restoring a newer major's
@@ -216,9 +222,20 @@ backup into an older server — is refused, so plan the rollback as the parked v
 archive.
 
 **Rolling back** is step 2 in reverse, and it is a copy: Docker has no `volume rename`. Put
-`CONTEXTATOR_TAG` back to the version you were on, `docker compose down`, empty `$PGVOL` again, copy
-`$PGVOL-pg16` into it, and start. That returns you to the moment you took the backup — anything
-indexed after it is re-indexed.
+`CONTEXTATOR_TAG` back to the version you were on, then — one chain again, so the parked cluster is
+confirmed to exist before anything is deleted:
+
+```bash
+docker compose down
+docker volume inspect "$PGVOL-pg16" >/dev/null &&
+  docker volume rm "$PGVOL" &&
+  docker volume create "$PGVOL" &&
+  docker run --rm -v "$PGVOL-pg16":/from -v "$PGVOL":/to alpine sh -c 'cp -a /from/. /to/' &&
+  docker compose up -d ||
+  echo "STOPPED: the parked cluster is not there. Nothing has been deleted."
+```
+
+That returns you to the moment you took the backup — anything indexed after it is re-indexed.
 
 ## Inspecting the database
 
