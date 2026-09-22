@@ -16,6 +16,11 @@ The log line above the exit says which process died.
   directory created by another PostgreSQL major version, or a bind-mounted `CONTEXTATOR_PGDATA_PATH`
   whose permissions could not be fixed. On Docker Desktop, moving the database back to a named volume
   is the reliable fix.
+- *"database files are incompatible with server"* — the same line, and it has a procedure rather than
+  a diagnosis. The release you pulled moved PostgreSQL across a major version and your cluster did not
+  come with it. **Nothing is damaged**: roll `CONTEXTATOR_TAG` back to the version you were on, start
+  again, and then follow
+  [Upgrading PostgreSQL across a major version](Backup-and-Data#upgrading-postgresql-across-a-major-version).
 - An invalid configuration — the server prints every problem and exits. Fix `.env` and start again.
 
 ### `The database was created with EMBEDDING_DIMENSIONS=… but the current config says …`
