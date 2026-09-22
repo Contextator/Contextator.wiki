@@ -102,8 +102,14 @@ if nothing scripted needs the API.
 
 ### Does it work in languages other than English?
 
-Yes. The default model covers 50+ languages including Turkish, and matches across them — a Turkish
-question can find an English paragraph.
+Yes. The default model covers 50+ languages including Turkish, and one project can hold documentation
+in several of them at once.
+
+Ask each question in the language of the documentation that answers it. A question mostly will not cross
+the boundary between two languages — a Turkish question finds a Turkish page and an English question
+finds an English one — and that is a property of the embedding model rather than a setting you can turn
+on. `list_topics` names a source's language when one is set, and the instructions the server sends at
+connect time direct the calling agent to write its query in that language.
 
 ### How often does it re-index?
 

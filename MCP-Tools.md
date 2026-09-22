@@ -47,7 +47,7 @@ No arguments. Returns everything the project holds, grouped by directory:
 
 ```
 Project "handbook": 84 documents, 412 chunks
-Sources (the first path segment): policies (local), api (git: API reference), notion (notion)
+Sources (the first path segment): policies (local), api (git: API reference, language: english), notion (notion)
 
 policies/ — 12 documents, 61 chunks
   • policies/onboarding.md — Onboarding (9 chunks)
@@ -60,6 +60,10 @@ api/reference/ — 31 documents, 180 chunks
 
 Useful to an agent that wants to know what exists before searching, and to you when you want to check
 what was actually indexed. Very large listings are truncated with a note pointing back at `search_docs`.
+
+A source's `language` appears only when one is set on that source (the **Language** field of the source
+form — see [Document Sources](Document-Sources)). It is how an agent finds out which language to write a
+query in on a multi-language project; see *Ask in the documentation's language* below.
 
 ## `read_document`
 
@@ -101,7 +105,14 @@ See [Document Sources](Document-Sources).
 
 - **Ask questions, not keywords.** The search is semantic; a full question carries more signal than two
   words.
-- **Ask in any language.** The default model is multilingual and matches across languages.
+- **Ask in the documentation's language.** The default model covers many languages, so one project can
+  hold documentation in several of them — but a question mostly will not cross the boundary between two:
+  a Turkish question finds a Turkish page and an English question finds an English one. That is a
+  property of the embedding model rather than a setting you can turn on, and it is not being fixed. The
+  server tells the caller what it can: `list_topics` names a source's language when one is set, and the
+  instructions sent at connect time direct the agent to write its query in the language it expects the
+  answer from. Keeping each language in its own source, and narrowing `search_docs` with `source` or
+  `path_prefix`, works better than expecting the model to bridge the two.
 - **Raise `limit`** when a topic is spread over many files — an agent can ask for up to 20 excerpts.
 - **Structure your documentation with headings.** Chunks are cut at headings and carry their breadcrumb,
   so good headings directly improve retrieval.

@@ -40,6 +40,7 @@ Names follow the same rule as project names: lowercase letters, digits, `-` and 
 | **Label** | Free text shown in the list. Optional, changeable |
 | **Content type** | `Plain Markdown / text`, `Obsidian vault` or `Notion export` — see [Content Types](Content-Types) |
 | **File types** | Which extensions to index: `.md` and `.mdx` by default, optionally `.txt` |
+| **Language** | Optional. The language the source's prose is written in, so the keyword half of search stems it. Left unset the words are indexed as written, which is what reference material wants. `list_topics` reports it when it is set. Changing it re-indexes the source |
 | **Index now** | Queue a run as soon as the source is saved |
 
 Git and Notion sources also have a **Test connection** button that checks credentials and reachability

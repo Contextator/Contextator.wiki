@@ -44,8 +44,9 @@ Then open **http://localhost:3444/** and create your first project. The whole wa
   [Accounts and Permissions](Accounts-and-Permissions).
 - **100 % local by default.** Embeddings run on your CPU. No API key, no account with anyone else,
   nothing leaves the machine. Switch to OpenAI embeddings with two environment variables if you prefer.
-- **Multilingual.** The default model covers 50+ languages including Turkish, and answers questions
-  across languages.
+- **Multilingual.** The default model covers 50+ languages including Turkish, so one project can hold
+  documentation in several of them. Ask each question in the language of the page that answers it —
+  see [MCP Tools](MCP-Tools#getting-better-answers).
 - **One container.** PostgreSQL and the application ship in a single image. There is no database to
   install and no migration to run.
 - **Incremental.** Files are hashed; a re-index only re-embeds what actually changed.
