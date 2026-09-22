@@ -15,6 +15,7 @@
   - [Uploads](Upload-Source)
   - [Obsidian Vaults](Obsidian-Vaults)
   - [Notion](Notion)
+  - [Documentation Site](Documentation-Site-Source)
 - [Content Types](Content-Types)
 - [Indexing](Indexing)
 - [Embedding Models](Embedding-Models)

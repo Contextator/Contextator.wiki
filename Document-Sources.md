@@ -9,6 +9,7 @@ can have as many as it needs — they are merged into a single searchable endpoi
 | **Git repository** | A shallow checkout of one branch, optionally just one subdirectory | `git fetch` at the start of every run, or a push webhook | [Git Repository Source](Git-Repository-Source) |
 | **Upload** | Files, folders and archives (`.zip`, `.tar.gz`, `.rar`) unpacked on the server | Nothing to sync — you upload again when it changes | [Upload Source](Upload-Source) |
 | **Notion** | Pages shared with an internal integration, rendered to Markdown | The Notion API, re-rendering only pages that changed | [Notion](Notion) |
+| **Documentation site** | A documentation site already published on the web, read over HTTP from a `sitemap.xml`, an `llms.txt` or one start URL | Re-fetching the site; a `sitemap.xml` can be checked for changes in two requests | [Documentation Site Source](Documentation-Site-Source) |
 
 An **Obsidian vault** is a folder of Markdown, so it arrives as a local directory or as an upload —
 with one setting flipped. See [Obsidian Vaults](Obsidian-Vaults).
@@ -43,15 +44,16 @@ Names follow the same rule as project names: lowercase letters, digits, `-` and 
 | **Language** | Optional. The language the source's prose is written in, so the keyword half of search stems it. Left unset the words are indexed as written, which is what reference material wants. `list_topics` reports it when it is set. Changing it re-indexes the source |
 | **Index now** | Queue a run as soon as the source is saved |
 
-Git and Notion sources also have a **Test connection** button that checks credentials and reachability
-without indexing anything — use it before saving.
+Git, Notion and documentation-site sources also have a **Test connection** button that checks
+reachability — and, where there is one, the credential — without indexing anything. Use it before
+saving.
 
 ## How sources are synced
 
 Every source is synced **at the start of every index run**, one after another, and then scanned:
 
-1. git sources fetch the branch tip; Notion sources pull changed pages; local and upload sources have
-   nothing to fetch.
+1. git sources fetch the branch tip; Notion sources pull changed pages; documentation-site sources
+   fetch the site's pages; local and upload sources have nothing to fetch.
 2. Each source's directory is walked for the file types it selected.
 3. Paths are prefixed with the source name and handed to the indexer.
 

@@ -84,6 +84,20 @@ CONTEXTATOR_PGDATA_VOLUME=contextator-pgdata-v2     # or simply another named vo
 | `ARCHIVE_MAX_ENTRIES` | `20000` | Guard applied while extracting |
 | `ARCHIVE_MAX_TOTAL_BYTES` | `1073741824` (1 GB) | Guard applied while extracting |
 
+## Web sources
+
+What a [documentation site source](Documentation-Site-Source) may do to a host nobody here has an
+account with. All five are instance-wide, not per-source, and reaching any of them stops the run and
+says which on the source's row.
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `WEB_MAX_PAGES` | `1000` | Pages one source **fetches** in a run — not pages indexed. Also bounds how many nested sitemaps a `<sitemapindex>` run may read |
+| `WEB_MAX_DEPTH` | `10` | Links followed from the entry point of a crawl, and how deep a `<sitemapindex>` tree is followed. A flat `sitemap.xml` or `llms.txt` is not depth-limited |
+| `WEB_REQUEST_DELAY_MS` | `500` | Minimum gap between two requests. Requests are never concurrent, so this is the whole of the load one source puts on a host |
+| `WEB_CRAWL_BUDGET_MS` | `900000` (15 min) | Total time one run may spend fetching. Also caps a single request at the smaller of 30 s and what is left |
+| `WEB_RESPECT_ROBOTS` | `1` | Whether `robots.txt` is read and obeyed. `0` exists for one case: your own staging site that disallows everything |
+
 ## Embeddings
 
 | Variable | Default | What it does |
