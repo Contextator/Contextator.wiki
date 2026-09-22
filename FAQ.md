@@ -102,7 +102,7 @@ if nothing scripted needs the API.
 
 ### Does it work in languages other than English?
 
-Yes. The default model covers 50+ languages including Turkish, and one project can hold documentation
+Yes. The default model covers many languages including Turkish, and one project can hold documentation
 in several of them at once.
 
 Ask each question in the language of the documentation that answers it. A question mostly will not cross

@@ -17,7 +17,7 @@ default.
 
 | Field | Example | Notes |
 |-------|---------|-------|
-| **Name** | `stripe-docs` | The mount prefix. Immutable |
+| **Name** | `example-docs` | The mount prefix. Immutable |
 | **Entry point** | `https://docs.example.com/sitemap.xml` | A `sitemap.xml`, an `llms.txt`, or the page a crawl starts from |
 | **Entry format** | *Detect from the document* | Detection is the default. Set it by hand when detection refuses |
 | **File types** | `.html`, `.md`, `.txt` | The driver writes whatever the site served, so all three are on by default |
@@ -57,9 +57,11 @@ styles* — rather than indexed as a document that exists, matches nothing and r
 
 ## The five ceilings
 
-All five are instance settings, the same for every web source on the installation. Reaching any of them
-**stops the run and says which one** on the source's row — a site that looks indexed and is two thirds
-indexed answers "not in the documentation" about pages that exist.
+All five are instance settings, the same for every web source on the installation. Three of them are
+counts a run can reach — pages, depth and the time budget — and reaching one **stops the run and says
+which** on the source's row, because a site that looks indexed and is two thirds indexed answers "not in
+the documentation" about pages that exist. The other two are not reached but obeyed throughout: the
+delay paces every request, and `robots.txt` decides which URLs are requested at all.
 
 | Setting | Default | What it bounds |
 |---------|---------|----------------|
@@ -110,24 +112,31 @@ Obeyed by default, and obeying it is what makes this a crawler you can run witho
 The URL's shape is kept, because the path is what an agent is shown in a search result:
 
 ```
-https://docs.example.com/guide/install        →  stripe-docs/guide/install.html
-https://docs.example.com/guide/               →  stripe-docs/guide/index.html
-https://docs.example.com/guide/install.md     →  stripe-docs/guide/install.md
-https://docs.example.com/search?lang=tr       →  stripe-docs/search--168ffacb.html
+https://docs.example.com/guide/install        →  example-docs/guide/install.html
+https://docs.example.com/guide/               →  example-docs/guide/index.html
+https://docs.example.com/guide/install.md     →  example-docs/guide/install.md
+https://docs.example.com/search?lang=tr       →  example-docs/search--168ffacb.html
 ```
 
-The extension comes from what the server actually sent, not from how the URL was spelled — the same
-path served as HTML is `.html` and served as Markdown, which is what an `llms.txt` site usually
-publishes, is `.md`. A query string becomes eight characters of hash on the end rather than part of the
-name, because `?v=2` and `?lang=tr` are different pages that need different files and no ordering of a
-query's parameters is stable enough to put in a file name.
+**The content type decides the extension, not the URL.** The same path served as HTML is `.html`, and
+served as Markdown — which is what an `llms.txt` site publishes beside each page — is `.md`. The one tie
+is `text/plain`, which is what most static hosts serve a `.md` file as, and that tie is broken on the
+URL's own suffix: a `text/plain` response at a URL ending in `.md`, `.markdown` or `.mdx` is written as
+`.md`, anything else as `.txt`. A content type that is none of these — `application/octet-stream`, say —
+is not a page this source can read, and it is refused by name rather than guessed at.
+
+A query string becomes eight characters of hash on the end rather than part of the name, because `?v=2`
+and `?lang=tr` are different pages that need different files and no ordering of a query's parameters is
+stable enough to put in a file name.
 
 ## Keeping it fresh
 
 Only a `sitemap.xml` can be checked for freshness **without walking the site**, and that check costs
-two requests: `robots.txt`, then the sitemap. An `llms.txt` source and a crawl source have no
-equivalent and re-fetch on every run, which is a reason to prefer a sitemap where the site publishes
-one.
+two requests: `robots.txt`, then the sitemap. What it compares is the newest `<lastmod>` the sitemap
+states, beside the number of entries — so a sitemap that carries no `<lastmod>` at all has nothing to
+compare and the site is re-fetched like any other. An `llms.txt` source and a crawl source have no
+equivalent either and re-fetch on every run. A sitemap that dates its entries is the cheapest shape to
+point a source at.
 
 `robots.txt` is deliberately **not cached** between runs or between checks. A site that adds a
 `Disallow` would otherwise keep being crawled under rules that were read once and kept, which is the
@@ -139,8 +148,10 @@ wrong way round for a file whose whole purpose is to be re-read.
 |---------|---------------|
 | The source refuses and names **Entry format** | Detection could not tell what the entry point is — a sitemap that redirects to a landing page, an `llms.txt` served as HTML. Set the format by hand |
 | Pages refused as having *no text outside its scripts and styles* | The site renders from JavaScript. There is no headless browser; look for a `sitemap.xml` or an `llms.txt` that points at server-rendered pages, or index the documentation's repository as a [Git Repository Source](Git-Repository-Source) instead |
-| The run stopped at a ceiling | The row says which of the five. Narrow the entry point or split the site across sources before raising the setting |
+| The run stopped at a ceiling | The row names which one — pages, depth or the time budget. Narrow the entry point or split the site across sources before raising the setting |
 | The sync failed on `robots.txt` | It could not be read at all (5xx or a connection error), which is not treated as permission. A 404 would have been fine |
+| Pages refused as *served as …, which is not a page this source can read* | The host sends a content type this source does not read — `application/octet-stream` on a `.md` file is the common one. Only HTML, Markdown and plain text are read; fix the host's content type, or point the source at the HTML pages instead |
+| *…yielded no page this source could index, but it already holds N document(s). Refusing to delete them* | The run indexed nothing while the source already had documents — a sitemap a CDN briefly answered with a landing page, a renamed `llms.txt`. The sync **fails and keeps the documents** rather than deleting them as gone. Check the entry point, then **Sync** again |
 | Nothing is indexed and `robots.txt` disallows everything | A staging site that hides from search engines. If the site is yours, `WEB_RESPECT_ROBOTS=0` is the one case that setting exists for |
 | A page behind a login is missing | Public pages only; no credential is stored on this source type. Export the documentation and add it as an [Upload Source](Upload-Source) |
 

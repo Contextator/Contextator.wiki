@@ -12,7 +12,7 @@ can use OpenAI instead if you prefer.
 |---|---|
 | Model | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` |
 | Dimensions | 384 |
-| Languages | 50+, including Turkish. A question mostly will not cross the boundary between two, so ask in the language of the page that answers it |
+| Languages | Many, including Turkish. A question mostly will not cross the boundary between two, so ask in the language of the page that answers it |
 | Download | ~470 MB once (`fp32`), cached in a Docker volume |
 | Runs on | CPU. No GPU is used or needed |
 

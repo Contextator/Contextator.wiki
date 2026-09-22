@@ -111,8 +111,8 @@ See [Document Sources](Document-Sources).
   property of the embedding model rather than a setting you can turn on, and it is not being fixed. The
   server tells the caller what it can: `list_topics` names a source's language when one is set, and the
   instructions sent at connect time direct the agent to write its query in the language it expects the
-  answer from. Keeping each language in its own source, and narrowing `search_docs` with `source` or
-  `path_prefix`, works better than expecting the model to bridge the two.
+  answer from. Keeping each language in its own source, and telling the agent which source to search,
+  works better than expecting the model to bridge the two.
 - **Raise `limit`** when a topic is spread over many files — an agent can ask for up to 20 excerpts.
 - **Structure your documentation with headings.** Chunks are cut at headings and carry their breadcrumb,
   so good headings directly improve retrieval.

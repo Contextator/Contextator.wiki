@@ -87,8 +87,9 @@ CONTEXTATOR_PGDATA_VOLUME=contextator-pgdata-v2     # or simply another named vo
 ## Web sources
 
 What a [documentation site source](Documentation-Site-Source) may do to a host nobody here has an
-account with. All five are instance-wide, not per-source, and reaching any of them stops the run and
-says which on the source's row.
+account with. All five are instance-wide, not per-source. Three of them — `WEB_MAX_PAGES`,
+`WEB_MAX_DEPTH` and `WEB_CRAWL_BUDGET_MS` — are counts a run can reach, and reaching one stops the run
+and says which on the source's row. The other two are obeyed throughout a run rather than reached.
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
