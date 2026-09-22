@@ -32,7 +32,9 @@ place.
 > the database holds is covered by whatever covers the server you named. The other three rows are
 > unchanged, and `contextator-data` still needs backing up either way — an uploaded source's content is
 > not in the database at all. See
-> [Bringing your own PostgreSQL](Installation#bringing-your-own-postgresql).
+> [Bringing your own PostgreSQL](Installation#bringing-your-own-postgresql). `npm run backup` still
+> runs on that topology and says so in its output — it will dump the server you named, which may
+> already be covered by a backup regime of its own, and it carries the upload files either way.
 
 ## Storing data in host directories
 
@@ -52,51 +54,143 @@ directory, switch that one mount back to a volume.
 
 ## Backing up
 
-### The database
+**One command, and it takes more than the database.**
 
 ```bash
-docker exec contextator pg_dump -U contextator -Fc contextator > contextator.dump
+docker exec contextator sh -c 'mkdir -p /data/backups'
+docker exec contextator npm run backup -- /data/backups/contextator-$(date +%F).tar.gz
+docker cp contextator:/data/backups/contextator-$(date +%F).tar.gz .
 ```
 
-That dump contains every project, source, document, chunk, embedding and run record — including the
-**encrypted** git and Notion tokens.
+Copy that file off this machine. A backup sitting on the same disk as the thing it backs up is a
+rollback, not a backup.
 
-### The materialised sources
+### What is in the archive
 
-Uploaded files and Notion pulls live in the `contextator-data` volume, and for uploads **that is the
-only copy**. Back it up too:
+| | |
+|---|---|
+| `database.dump` | Every project, source, document, chunk, embedding, account, session, MCP token, audit event and logged search — including the **encrypted** git and Notion tokens |
+| `data/…` | The files of every **upload** source. For uploads this is the only copy in existence; git checkouts and Notion pulls are not in here because they can be re-cloned and re-pulled |
+| `manifest.json` | What the archive is, what is in it, and which `SECRET_KEY` it needs. It is the first entry, so it can be read without unpacking the rest |
+| `README.txt` | The same thing in prose, for whoever opens the archive in a year |
 
-```bash
-docker run --rm -v contextator-data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/contextator-data.tar.gz -C /data .
-```
+The command prints a summary as it goes, and the last three lines of it are the ones to read.
 
-Git checkouts in the same volume are re-clonable, so losing them only costs a re-clone.
+### `SECRET_KEY` is not in the archive, on purpose
 
-### Your configuration
+The archive records a **fingerprint** of your `SECRET_KEY`, never the key. A backup carrying the key
+would be your whole instance in one file — which is exactly what encrypting the source tokens was
+meant to prevent.
 
-Keep `.env` — in particular `SECRET_KEY`, without which the stored tokens in a restored dump cannot be
-decrypted. Store it separately from the dump.
+So **keep `.env` somewhere the archive is not.** Without the key, a restored instance comes back with
+every private git repository and Notion integration holding a token it cannot read, and each one has to
+be re-entered by hand. The restore below will not let that happen quietly.
 
 ### The model cache
 
 No need to back it up; it re-downloads.
+
+### On a schedule
+
+There is no scheduler inside Contextator — the command is a command, and your host's cron runs it. A
+nightly job is four lines:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+stamp=$(date +%F)
+docker exec contextator npm run backup -- "/data/backups/contextator-$stamp.tar.gz"
+docker cp "contextator:/data/backups/contextator-$stamp.tar.gz" /srv/backups/
+docker exec contextator rm -f "/data/backups/contextator-$stamp.tar.gz"
+find /srv/backups -name 'contextator-*.tar.gz' -mtime +14 -delete
+```
+
+`set -e` on the first line matters: without it a failed backup is followed by a successful `find` that
+deletes the fortnight it was supposed to replace. And check the job's output occasionally — a backup
+nobody reads the log of is one that stopped working on a date nobody can name.
 
 ---
 
 ## Restoring
 
 ```bash
-# into a running container
-docker exec -i contextator pg_restore -U contextator -d contextator --clean --if-exists < contextator.dump
+docker cp contextator-2026-09-22.tar.gz contextator:/data/backups/
 
-# the data volume
-docker run --rm -v contextator-data:/data -v "$PWD":/backup alpine \
-  sh -c "rm -rf /data/* && tar xzf /backup/contextator-data.tar.gz -C /data"
+# Reads the manifest, checks everything, writes nothing:
+docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz --check
+
+docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz
+docker compose restart contextator
 ```
 
-Then restart the container. If you restored with a different `SECRET_KEY`, every source with a stored
-token reports a decryption error — re-enter the tokens in the dashboard.
+**A restore replaces what is there.** It is the right thing on a fresh install and a destructive thing
+on a live one, and the command does not ask. `--check` is how you look first.
+
+**`SECRET_KEY` has to be the one the backup was taken under**, and you are told at the start rather
+than at the end:
+
+```
+The SECRET_KEY in this environment is not the one this backup was taken under, and 1 source in this
+backup holds a credential encrypted under it. The backup needs the key whose fingerprint is 9e92cc0d…;
+this environment's is 471c5011…. Nothing has been written.
+```
+
+Nothing is written when that happens — the database you were restoring over is still there, so you can
+find the right key and try again. (If the backup holds no encrypted source credentials there is nothing
+for a wrong key to cost, and the restore goes ahead and says so.)
+
+### If you only want the database
+
+The two commands underneath are unchanged and still work:
+
+```bash
+docker exec contextator pg_dump -U contextator -Fc contextator > contextator.dump
+docker exec -i contextator pg_restore -U contextator -d contextator --clean --if-exists < contextator.dump
+```
+
+They do not carry the upload files and they do not check your key — which is why the command above
+exists.
+
+---
+
+## Upgrading PostgreSQL across a major version
+
+Pulling a Contextator release whose PostgreSQL major version changed — 16 to 17, say — will **not**
+start: the cluster in your volume was written by the old major and the new one refuses to read it.
+
+```
+FATAL:  database files are incompatible with server
+DETAIL: The data directory was initialized by PostgreSQL version 16, which is not compatible with
+        this version 17.11.
+```
+
+Nothing is damaged when that happens. Roll `CONTEXTATOR_TAG` back to the version you were on, start it
+again, and then do it in this order:
+
+```bash
+# 1. Back up on the version you are still running.
+docker exec contextator npm run backup -- /data/backups/pre-pg17.tar.gz
+docker cp contextator:/data/backups/pre-pg17.tar.gz .
+
+# 2. Stop, and park the old cluster volume rather than deleting it — it is your way back.
+docker compose down
+docker volume create contextator-pgdata-16
+docker run --rm -v contextator-pgdata:/from -v contextator-pgdata-16:/to alpine sh -c 'cp -a /from/. /to/'
+docker volume rm contextator-pgdata && docker volume create contextator-pgdata
+
+# 3. Pull the new image. It creates a fresh, empty cluster.
+docker compose pull && docker compose up -d
+
+# 4. Put the instance back.
+docker cp pre-pg17.tar.gz contextator:/data/backups/
+docker exec contextator npm run restore -- /data/backups/pre-pg17.tar.gz
+docker compose restart contextator
+```
+
+Have `.env` in front of you: step 4 needs the same `SECRET_KEY`. Most of the time is the vector index
+being rebuilt, so allow for it on a large instance. Going the other way — restoring a newer major's
+backup into an older server — is refused, so plan the rollback as the parked volume rather than as the
+archive.
 
 ## Inspecting the database
 
@@ -125,10 +219,13 @@ Then update `.env` before the next start.
 
 ## Moving to another machine
 
-1. `pg_dump` the database and archive the `contextator-data` volume.
+1. `npm run backup` and copy the archive across.
 2. Copy `.env` (including `SECRET_KEY`) and your documentation.
-3. Start Contextator on the new host, restore both, restart.
+3. Start Contextator on the new host and `npm run restore` the archive, then restart.
 4. Update the URLs your agents point at — or set `PUBLIC_BASE_URL` and keep them stable behind a proxy.
+
+To move **one project** rather than the whole instance, use the per-project export instead — see
+[Projects](Projects). A backup is the installation; an export is one project's documents.
 
 ## Disk usage
 
