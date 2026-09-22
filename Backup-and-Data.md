@@ -35,6 +35,10 @@ place.
 > [Bringing your own PostgreSQL](Installation#bringing-your-own-postgresql). `npm run backup` still
 > runs on that topology and says so in its output — it will dump the server you named, which may
 > already be covered by a backup regime of its own, and it carries the upload files either way.
+>
+> **On the `-slim` image it refuses instead**, because that image carries no PostgreSQL and therefore
+> no `pg_dump`. It says so by name. Dump that server where it runs, with its own client tools, and
+> archive `contextator-data` separately.
 
 ## Storing data in host directories
 
@@ -114,6 +118,9 @@ nobody reads the log of is one that stopped working on a date nobody can name.
 ## Restoring
 
 ```bash
+# The directory first — on a fresh installation nothing has created it yet, and `docker cp` into a
+# directory that is not there answers `no such directory`.
+docker exec contextator sh -c 'mkdir -p /data/backups'
 docker cp contextator-2026-09-22.tar.gz contextator:/data/backups/
 
 # Reads the manifest, checks everything, writes nothing:
@@ -174,23 +181,44 @@ docker cp contextator:/data/backups/pre-pg17.tar.gz .
 
 # 2. Stop, and park the old cluster volume rather than deleting it — it is your way back.
 docker compose down
-docker volume create contextator-pgdata-16
-docker run --rm -v contextator-pgdata:/from -v contextator-pgdata-16:/to alpine sh -c 'cp -a /from/. /to/'
-docker volume rm contextator-pgdata && docker volume create contextator-pgdata
+
+PGVOL=${CONTEXTATOR_PGDATA_VOLUME:-contextator-pgdata}   # whatever your .env names; default shown
+docker volume inspect "$PGVOL" >/dev/null                # has to exist; see the warning below
+docker volume create "$PGVOL-pg16"
+docker run --rm -v "$PGVOL":/from -v "$PGVOL-pg16":/to alpine sh -c 'cp -a /from/. /to/'
+
+# Do not run the next line until this one prints 16.
+docker run --rm -v "$PGVOL-pg16":/to alpine cat /to/PG_VERSION
+
+docker volume rm "$PGVOL" && docker volume create "$PGVOL"
 
 # 3. Pull the new image. It creates a fresh, empty cluster.
 docker compose pull && docker compose up -d
 
 # 4. Put the instance back.
+docker exec contextator sh -c 'mkdir -p /data/backups'
 docker cp pre-pg17.tar.gz contextator:/data/backups/
+docker exec contextator npm run restore -- /data/backups/pre-pg17.tar.gz --check
 docker exec contextator npm run restore -- /data/backups/pre-pg17.tar.gz
 docker compose restart contextator
 ```
+
+> **`docker volume inspect` and the `PG_VERSION` line are the two that stop this going wrong.**
+> `docker run -v <name>:/from` **creates an empty volume** when that name does not exist and says
+> nothing about it, so a typo or a `CONTEXTATOR_PGDATA_VOLUME` you forgot about would copy nothing
+> into your parked volume — and the line after it deletes the only real copy. If you store the
+> database in a host directory (`CONTEXTATOR_PGDATA_PATH`) there is no volume: copy that directory
+> aside with `cp -a` on the host, check it, and empty it instead.
 
 Have `.env` in front of you: step 4 needs the same `SECRET_KEY`. Most of the time is the vector index
 being rebuilt, so allow for it on a large instance. Going the other way — restoring a newer major's
 backup into an older server — is refused, so plan the rollback as the parked volume rather than as the
 archive.
+
+**Rolling back** is step 2 in reverse, and it is a copy: Docker has no `volume rename`. Put
+`CONTEXTATOR_TAG` back to the version you were on, `docker compose down`, empty `$PGVOL` again, copy
+`$PGVOL-pg16` into it, and start. That returns you to the moment you took the backup — anything
+indexed after it is re-indexed.
 
 ## Inspecting the database
 
@@ -221,7 +249,14 @@ Then update `.env` before the next start.
 
 1. `npm run backup` and copy the archive across.
 2. Copy `.env` (including `SECRET_KEY`) and your documentation.
-3. Start Contextator on the new host and `npm run restore` the archive, then restart.
+3. Start Contextator on the new host, then — the directory does not exist yet on a host that has
+   never taken a backup:
+   ```bash
+   docker exec contextator sh -c 'mkdir -p /data/backups'
+   docker cp contextator-2026-09-22.tar.gz contextator:/data/backups/
+   docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz
+   docker compose restart contextator
+   ```
 4. Update the URLs your agents point at — or set `PUBLIC_BASE_URL` and keep them stable behind a proxy.
 
 To move **one project** rather than the whole instance, use the per-project export instead — see
