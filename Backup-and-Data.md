@@ -174,29 +174,120 @@ DETAIL: The data directory was initialized by PostgreSQL version 16, which is no
 ```
 
 **Nothing is damaged when that happens.** The old cluster is untouched and the old image still reads
-it, so rolling `CONTEXTATOR_TAG` back to the version you were on and starting again puts you exactly
-where you were.
+it. **If that is where you are right now**, put `CONTEXTATOR_TAG` back to the major you were on,
+`docker compose up -d`, and you are exactly where you were — then do the upgrade below, in order, on
+the running old image. Do **not** start with the rollback block: that one restores a *parked copy* of
+the cluster, and on an accidental pull no copy has been made yet.
 
-The upgrade itself is a backup on the old major, a parked copy of the old cluster, and a restore on the
-new one — and it has **one** written copy, in the repository beside the code that implements `backup`
-and `restore`:
+> **This block is a mirror, and its source is the repository.** The commands below are kept
+> byte-identical to the *Upgrading PostgreSQL across a major version* section of
+> [`README.md`](https://github.com/Contextator/Contextator), which ships with the version of the code
+> you are running and is reviewed in the pull request that changes `backup` and `restore`. When the
+> two ever disagree, **the README is right** — it is versioned with the code and this page is not.
+> Checked identical on 2026-09-23.
+>
+> It is a mirror rather than a link because this wiki is published and that section is not yet on
+> `main`: a page that sent you somewhere you cannot reach would be worse than the stale copy it
+> replaced. See ADR-0074.
 
-> **[Upgrading PostgreSQL across a major version](https://github.com/Contextator/Contextator#upgrading-postgresql-across-a-major-version)** — in `README.md`.
+**Find out what your cluster volume is actually called before anything else.** Step 3 removes it by
+name, and `docker run -v <name>:/from` **creates an empty volume when that name does not exist, without
+an error** — so a typo, or a `CONTEXTATOR_PGDATA_VOLUME` you had forgotten about, would copy nothing
+into the parked volume and the line after it would delete the only real copy. On an instance that keeps
+the cluster in a host directory (`CONTEXTATOR_PGDATA_PATH`) there is no volume in any of this: copy the
+directory aside with `cp -a` on the host, check the copy, and empty the original instead.
 
-That is deliberate rather than tidy. The block removes a volume by name, and a procedure that deletes a
-cluster must not exist in two spellings that can drift apart; this page had the second one, and two
-documents writing different commands for it is a defect this project has already found once. What is
-here is the shape of the operation and when it applies. What you paste comes from the README, which
-ships with the version of the code you are running.
+Step 3 is **one `&&` chain** rather than a list with a warning between the lines, and that is the whole
+of the protection: `docker volume inspect` fails on a name that is not there, `cp -a` fails on a full
+disk, the `PG_VERSION` comparison fails on a short copy — and any of those stops the chain **before**
+`docker volume rm`. **The removal is deliberately the last link**, so "stopped" and "nothing was
+removed" are the same sentence. Paste the whole block.
 
-Before you start, three things that decide whether it works:
+**Read what `STOPPED:` actually says, because the two blocks say different things on purpose.** Each is
+the `||` of a chain, so it prints when *any* link fails, and what is true at that moment depends on
+which side of the deletion it stopped on. In step 3 the deletion is the last link, so stopping means
+the volume is still there. In the rollback it cannot be last — the volume has to be emptied before it
+can be refilled — so the emptying and the refilling are one container command, and the message states
+the only thing true in every failure of that chain: the parked copy was only read.
+
+```bash
+PGVOL=${CONTEXTATOR_PGDATA_VOLUME:-contextator-pgdata}   # from your .env; the default is shown
+OLD=16                                                   # the major you are leaving
+```
+
+```bash
+# 1. On the OLD image, still running. Take it when no project is indexing.
+#    No mkdir here: `backup` creates the directory it is given. Step 5 needs one, because
+#    `docker cp` does not.
+docker exec contextator npm run backup -- /data/backups/pre-pg17.tar.gz
+docker cp contextator:/data/backups/pre-pg17.tar.gz .     # off this host, not beside the volume
+
+# 2. Stop the old container. KEEP its cluster — it is the rollback.
+docker compose down
+
+# 3. Copy the old cluster aside, CHECK THE COPY, and only then remove the original.
+#    Step 4 recreates the volume — Compose creates a named volume it does not find — so there is
+#    no `docker volume create "$PGVOL"` here to be the link after the deletion.
+docker volume inspect "$PGVOL" >/dev/null &&
+  docker volume create "$PGVOL-pg$OLD" &&
+  docker run --rm -v "$PGVOL":/from -v "$PGVOL-pg$OLD":/to alpine sh -c 'cp -a /from/. /to/' &&
+  [ "$(docker run --rm -v "$PGVOL-pg$OLD":/to alpine cat /to/PG_VERSION 2>/dev/null)" = "$OLD" ] &&
+  docker volume rm "$PGVOL" ||
+  printf '%s\n' \
+    "STOPPED: see the error above." \
+    "$PGVOL has NOT been removed: the removal is the last link of that chain, so it was either" \
+    "never reached or refused by Docker. The parked copy $PGVOL-pg$OLD may or may not exist and" \
+    "may or may not be complete — nothing depends on it yet." \
+    "Fix the error and run this block again; it is safe to repeat."
+
+# 4. Pull the new image and start it. It initdb's the empty volume and creates an empty schema.
+docker compose pull && docker compose up -d
+docker exec contextator psql -U contextator -c 'select version()'
+
+# 5. Put the instance back.
+docker exec contextator sh -c 'mkdir -p /data/backups'
+docker cp pre-pg17.tar.gz contextator:/data/backups/
+docker exec contextator npm run restore -- /data/backups/pre-pg17.tar.gz --check
+docker exec contextator npm run restore -- /data/backups/pre-pg17.tar.gz
+docker compose restart contextator
+```
+
+**The rollback is step 3 in reverse, and it is a copy rather than a rename** — Docker has no
+`volume rename`. Put `CONTEXTATOR_TAG` back to the version you were on, then:
+
+```bash
+# Re-stated here on purpose: a rollback is run later, and often in a shell that never saw step 1.
+PGVOL=${CONTEXTATOR_PGDATA_VOLUME:-contextator-pgdata}
+OLD=16
+
+docker compose down
+# The emptying and the refilling are one container command, so no link here deletes something the
+# next link then fails to replace. `$PGVOL-pg$OLD` is only ever read.
+docker volume inspect "$PGVOL-pg$OLD" >/dev/null &&
+  docker run --rm -v "$PGVOL-pg$OLD":/from -v "$PGVOL":/to alpine \
+    sh -c 'find /to -mindepth 1 -delete && cp -a /from/. /to/' &&
+  docker compose up -d ||
+  printf '%s\n' \
+    "STOPPED: see the error above." \
+    "Nothing in this block writes to $PGVOL-pg$OLD — it is only read — so the cluster you are" \
+    "rolling back to is whatever it was before you started." \
+    "$PGVOL may be untouched, emptied, or half-written depending on where this stopped, so do NOT" \
+    "start the old image against it yet. Fix the error and run this block again: it empties and" \
+    "refills $PGVOL from scratch, so repeating it is safe."
+```
+
+That throws away whatever the new major had in it, which after step 5 is the restored instance — so it
+is a rollback to the moment of step 1 and not to the moment you run it. Anything indexed in between is
+re-indexed.
+
+**Three things to know before you start.**
 
 - **`SECRET_KEY` has to be the same on the other side.** It is not in the archive, and the restore stops
-  before writing anything if the key is missing or different.
+  before writing anything if the key is missing or different. Have `.env` in front of you.
 - **The restore rebuilds every index**, which is most of the wall clock. Size the window from the
   instance's total chunk count, not from the dump's size.
-- **The restore refuses the other direction.** A dump taken from 17 will not go into a 16 server. So the
-  way back is the *parked volume*, not the dump.
+- **The restore refuses the other direction.** A dump taken from 17 will not go into a 16 server, and it
+  says so before writing rather than half-applying. So the way back is the *parked volume*, not the dump.
 
 ## Inspecting the database
 

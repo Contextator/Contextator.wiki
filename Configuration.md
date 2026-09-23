@@ -104,7 +104,7 @@ and says which on the source's row. The other two are obeyed throughout a run ra
 | Variable | Default | What it does |
 |----------|---------|--------------|
 | `EMBEDDING_PROVIDER` | `local` | `local` (CPU, no API key) or `openai` |
-| `EMBEDDING_MODEL` | `Xenova/multilingual-e5-small` | Any transformers.js feature-extraction model. English-only and faster: `Xenova/all-MiniLM-L6-v2`. Both are 384-d — see [Embedding Models](Embedding-Models) |
+| `EMBEDDING_MODEL` | `Xenova/multilingual-e5-small` | Any transformers.js feature-extraction model. English-only and faster: `Xenova/all-MiniLM-L6-v2`. Both are 384-d. **An instance indexed under the older default is re-indexed automatically on the next run** — [`.env.example`](https://github.com/Contextator/Contextator/blob/main/.env.example) names that model and what it cost (128 tokens read, not 512). See [Embedding Models](Embedding-Models) |
 | `EMBEDDING_DIMENSIONS` | `384` | **Must match the model.** `1536` for `text-embedding-3-small` |
 | `EMBEDDING_DTYPE` | `fp32` | The artefact to download: `fp32` (~470 MB), `fp16` (~235 MB) or `q8` (quantized, ~120 MB). All three exist for the models named above; a model without the artefact for the dtype you pick fails the download with a 404 |
 | `EMBEDDING_BATCH_SIZE` | `16` | Chunks embedded per batch |

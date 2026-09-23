@@ -90,7 +90,7 @@ query in on a multi-language project; see *Ask in the documentation's language* 
 | Argument | Type | Default |
 |----------|------|---------|
 | `path` | string (1–1024 characters) — exactly as shown by `search_docs` or `list_topics` | required |
-| `heading` | string — a heading breadcrumb out of a search result, e.g. `Guide > Install > Docker` | the whole document |
+| `heading` | string (≤512 characters) — a heading breadcrumb out of a search result, e.g. `Guide > Install > Docker` | the whole document |
 | `from`, `to` | integer — a chunk range, 0-based and inclusive | the whole document |
 | `max_tokens` | integer 200–20000 | 4000 |
 
@@ -131,7 +131,7 @@ See [Document Sources](Document-Sources).
 
 - **Ask questions, not keywords.** The search is semantic; a full question carries more signal than two
   words.
-- **Ask in the documentation's language.** The default model covers many languages, so one project can
+- **Ask in the documentation's language.** The default model covers 100, so one project can
   hold documentation in several of them — but a question mostly will not cross the boundary between two:
   a Turkish question finds a Turkish page and an English question finds an English one. That is a
   property of the embedding model rather than a setting you can turn on, and it is not being fixed. The
