@@ -50,7 +50,9 @@ neither of them protects `/mcp/*`. A project's own tokens are the only thing tha
 2. **Keep `ADMIN_TOKEN` out of browsers**, and unset it if nothing scripted needs the API. It acts with
    root permissions on every endpoint; treat it like a root password.
 3. **Set `SECRET_KEY`** to 32+ random characters (`openssl rand -hex 32`) before adding a private git
-   repository or a Notion integration. Store it somewhere other than your database backup.
+   repository or a Notion integration. Store it somewhere other than your database backup. Changing it
+   later is a four-step rotation rather than an edit — see [Rotating `SECRET_KEY`](#rotating-secret_key)
+   below, including what it does to the backups you already have.
 4. **Leave the token requirement on** for every project that should not be public — it is where a new
    one starts, and its first token is minted with it and shown once. **New token** on the project page
    mints one more per client. A project you switch to **open** is readable by anyone who can reach its
@@ -130,10 +132,55 @@ Behind a terminating proxy, set `AUTH_COOKIE_SECURE=1` rather than relying on `X
 | `ADMIN_TOKEN` | Change it in `.env` and restart. Update the scripts that carry it; dashboard sign-ins are unaffected, because they never used it |
 | The setup code | Nothing to rotate. It stops working the moment the first account is created. While no account exists, a generated one is replaced on every restart |
 | A git or Notion token | Edit the source and paste the new token; the old ciphertext is overwritten |
-| A webhook secret | **Regenerate** in the source dialog, then update the repository settings |
+| A webhook secret | Git: **Regenerate** in the source dialog, then update the repository settings. Notion: nothing to regenerate — Notion mints that secret, so open a fresh verification window in the source dialog and have Notion send its token again |
 | An MCP token | Mint a new one, move the client onto it, then **Revoke** the old one. Revoking closes that project's live MCP sessions immediately |
-| `SECRET_KEY` | Changing it invalidates every stored token — you must re-enter them. Plan for it |
+| `SECRET_KEY` | A four-step rotation, below. Replacing it on its own still invalidates every stored token — the steps are what make it survivable |
 | `POSTGRES_PASSWORD` | Applied only at cluster creation; change it later with `ALTER USER` and update `.env` — see [Backup and Data](Backup-and-Data) |
+
+### Rotating `SECRET_KEY`
+
+Every other row in that table is a one-line change because the thing being rotated is stored as a
+hash, or is a credential some other service issued. `SECRET_KEY` is neither: it is the key your
+stored tokens are encrypted *with*, so replacing it on its own leaves the database full of
+ciphertext nothing can open. The instance keeps running and every private source stops syncing.
+
+Four steps, in this order, and the fourth is the one people skip:
+
+1. **Set `SECRET_KEY_PREVIOUS` to the key you are retiring** — the value that is in `.env` right now,
+   copied, not moved.
+2. **Set `SECRET_KEY` to the new key** (`openssl rand -hex 32`) and restart. From here the instance
+   reads with both keys and writes with the new one, so nothing is unreadable and nothing needs a
+   maintenance window.
+3. **Run `npm run rotate-secret`** (`docker exec contextator npm run rotate-secret`). It converts what
+   is already stored. It is safe to interrupt and safe to run twice; if it is cut off half way, run it
+   again and it picks up where it stopped. It prints counts and row ids, never a token and never a key.
+4. **Remove `SECRET_KEY_PREVIOUS` and restart**, once step 3 reports nothing left. This removal is
+   what actually retires the old key — until it happens, the old key is still in your environment.
+
+**What it does to backups you already have.** An archive taken before the rotation can no longer be
+restored by this instance, and that is true from **step 2**, not from step 4. `npm run backup`
+deliberately does not write `SECRET_KEY` into the archive — only a fingerprint of it — and
+`npm run restore` compares that fingerprint against `SECRET_KEY` alone. It never looks at
+`SECRET_KEY_PREVIOUS`: the keyring belongs to a running instance, and a restore happens before there
+is one. So the moment step 2 puts the new key in `SECRET_KEY`, the fingerprint names a key this
+environment no longer calls current and `npm run restore` refuses before it writes. It is refusing
+correctly — the credentials in that dump were encrypted with the old key — but it starts refusing two
+steps before that key is retired.
+
+While you still have the old key you can put it back in `SECRET_KEY` for the duration of the restore
+and the archive restores normally. That gives you the pre-rotation instance, old key and all: it is a
+rollback, not a step of the rotation. It will never give you that archive restored into the rotated
+instance. So finish a rotation with one of these, and decide which *before* step 2:
+
+- **Take a fresh backup right after step 2** and treat it as the oldest one you can restore — step 2 is
+  where the older archives stop working, and a dump taken after it is written under the new key and
+  survives steps 3 and 4. This is the right answer for a routine rotation.
+- **Keep the retired key with the archives that need it**, labelled, and stored somewhere those
+  archives are not — a dump plus its key is the whole instance in one place. This is the answer when
+  you keep backups for longer than you go between rotations.
+
+See [Backup and Data](Backup-and-Data) for what is and is not in an archive.
+
 
 ## Things Contextator does not defend against
 

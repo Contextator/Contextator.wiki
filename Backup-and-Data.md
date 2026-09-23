@@ -84,7 +84,8 @@ rollback, not a backup.
 | `manifest.json` | What the archive is, what is in it, and which `SECRET_KEY` it needs. It is the first entry, so it can be read without unpacking the rest |
 | `README.txt` | The same thing in prose, for whoever opens the archive in a year |
 
-The command prints a summary as it goes, and the last three lines of it are the ones to read.
+The command prints a summary as it goes, and the lines about `SECRET_KEY` at the end of it are the
+ones to read.
 
 ### `SECRET_KEY` is not in the archive, on purpose
 
@@ -95,6 +96,18 @@ meant to prevent.
 So **keep `.env` somewhere the archive is not.** Without the key, a restored instance comes back with
 every private git repository and Notion integration holding a token it cannot read, and each one has to
 be re-entered by hand. The restore below will not let that happen quietly.
+
+**And keep the key you retire.** `SECRET_KEY` can be rotated — [Security](Security#rotating-secret_key)
+is the four-step runbook — and a rotation makes every archive taken before it unrestorable by this
+instance. The fingerprint in that older archive names the old key, the instance now holds the new one,
+and the restore refuses before it writes. It is right to refuse: the tokens inside that dump were
+encrypted with the key that was retired. So each rotation ends with one of two choices, and the moment
+to make it is *before* you delete the old key:
+
+- **Take a fresh backup straight after the rotation** and treat it as the oldest one you can restore.
+  Right for a routine rotation.
+- **Keep the retired key with the archives that still need it**, labelled, and somewhere those archives
+  are not. Necessary if you keep backups for longer than you go between rotations.
 
 ### The model cache
 
@@ -147,13 +160,24 @@ than at the end:
 
 ```
 The SECRET_KEY in this environment is not the one this backup was taken under, and 1 source in this
-backup holds a credential encrypted under it. The backup needs the key whose fingerprint is 9e92cc0d…;
-this environment's is 471c5011…. Nothing has been written.
+backup holds a sync credential encrypted under it. The backup needs the key whose fingerprint is
+9e92cc0d…; this environment's is 471c5011…. Restoring anyway would put back credentials that can never
+be decrypted, and each one would have to be issued again by its provider and re-entered here by hand.
+Nothing has been written.
 ```
 
 Nothing is written when that happens — the database you were restoring over is still there, so you can
-find the right key and try again. (If the backup holds no encrypted source credentials there is nothing
-for a wrong key to cost, and the restore goes ahead and says so.)
+find the right key and try again.
+
+**A webhook secret is not what stops it.** Webhook secrets are encrypted under the key too, but this
+side can establish them again: the restore counts them, tells you how many came back unreadable, and
+goes ahead. For a git source you regenerate the secret in the source dialog and paste the new one into
+the repository's webhook settings. For a Notion source there is nothing to regenerate — Notion mints
+that secret — so you open a fresh verification window in the source dialog and have Notion send its
+verification token again. Only a *sync credential* — the token the provider issued and you typed
+in — stops a restore, because that one exists nowhere this instance can reach. So a backup
+from an instance of public repositories restores under any key, webhooks or no webhooks, and says the
+key differs.
 
 ### If you only want the database
 
@@ -294,7 +318,10 @@ re-indexed.
 **Three things to know before you start.**
 
 - **`SECRET_KEY` has to be the same on the other side.** It is not in the archive, and the restore stops
-  before writing anything if the key is missing or different. Have `.env` in front of you.
+  before writing anything if the key is missing or different. Have `.env` in front of you — and if you
+  have rotated `SECRET_KEY` since this archive was taken, `.env` now holds the *wrong* key: a
+  pre-rotation archive can only be restored with the key it was taken under, so put the retired key
+  back for the restore or take a fresh backup before you start.
 - **The restore rebuilds every index**, which is most of the wall clock. Size the window from the
   instance's total chunk count, not from the dump's size.
 - **The restore refuses the other direction.** A dump taken from 17 will not go into a 16 server, and it
@@ -328,7 +355,10 @@ Then update `.env` before the next start.
 ## Moving to another machine
 
 1. `npm run backup` and copy the archive across.
-2. Copy `.env` (including `SECRET_KEY`) and your documentation.
+2. Copy `.env` (including `SECRET_KEY`) and your documentation. It must be the key the archive was
+   taken under: if you rotated `SECRET_KEY` after taking it, `.env` now holds the new key and the
+   restore will refuse the archive — copy the retired key across instead, or take a fresh backup on
+   the old host first.
 3. Start Contextator on the new host, then — the directory does not exist yet on a host that has
    never taken a backup:
    ```bash
