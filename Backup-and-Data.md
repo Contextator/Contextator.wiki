@@ -60,10 +60,14 @@ directory, switch that one mount back to a volume.
 
 **One command, and it takes more than the database.**
 
+<!-- MIRRORED-FROM backup-and-restore: ../Contextator/README.md -->
+
 ```bash
 docker exec contextator npm run backup -- /data/backups/contextator-$(date +%F).tar.gz
 docker cp contextator:/data/backups/contextator-$(date +%F).tar.gz .
 ```
+
+<!-- /MIRRORED-FROM -->
 
 The command creates the directory it is given. Restoring needs one more line, because `docker cp`
 does not create anything — see below.
@@ -119,6 +123,8 @@ nobody reads the log of is one that stopped working on a date nobody can name.
 
 ## Restoring
 
+<!-- MIRRORED-FROM backup-and-restore: ../Contextator/README.md -->
+
 ```bash
 # The directory first — on a fresh installation nothing has created it yet, and `docker cp` into a
 # directory that is not there answers `no such directory`.
@@ -130,6 +136,8 @@ docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.
 docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz
 docker compose restart contextator
 ```
+
+<!-- /MIRRORED-FROM -->
 
 **A restore replaces what is there.** It is the right thing on a fresh install and a destructive thing
 on a live one, and the command does not ask. `--check` is how you look first.
@@ -209,6 +217,8 @@ the volume is still there. In the rollback it cannot be last — the volume has 
 can be refilled — so the emptying and the refilling are one container command, and the message states
 the only thing true in every failure of that chain: the parked copy was only read.
 
+<!-- MIRRORED-FROM postgres-major-upgrade: ../Contextator/README.md -->
+
 ```bash
 PGVOL=${CONTEXTATOR_PGDATA_VOLUME:-contextator-pgdata}   # from your .env; the default is shown
 OLD=16                                                   # the major you are leaving
@@ -274,6 +284,8 @@ docker volume inspect "$PGVOL-pg$OLD" >/dev/null &&
     "start the old image against it yet. Fix the error and run this block again: it empties and" \
     "refills $PGVOL from scratch, so repeating it is safe."
 ```
+
+<!-- /MIRRORED-FROM -->
 
 That throws away whatever the new major had in it, which after step 5 is the restored instance — so it
 is a rollback to the moment of step 1 and not to the moment you run it. Anything indexed in between is
