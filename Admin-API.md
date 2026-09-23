@@ -7,12 +7,13 @@ for scripted setup, scheduled re-indexing, or monitoring.
 
 ## Authentication
 
-Every request carries one of two credentials:
+Every request carries one of three credentials:
 
 | | What it is | Who uses it |
 |---|---|---|
 | **A session cookie** | `contextator_session`, set by `POST /api/auth/login` | The dashboard, and anything driving a browser |
-| **`Authorization: Bearer $ADMIN_TOKEN`** | Machine access with `root` permissions | Scripts, CI, cron |
+| **`Authorization: Bearer ctxk_…`** | An account's own **API token** — named, scoped to a subset of routes and, optionally, one project, revocable on its own | Scripts and CI jobs that should carry only *some* of an account's authority — see [API tokens](#api-tokens) below |
+| **`Authorization: Bearer $ADMIN_TOKEN`** | Machine access with `root` permissions | Scripts, CI, cron that need the whole instance |
 
 ```bash
 export API=http://localhost:3444/api
@@ -20,17 +21,22 @@ export TOKEN=your-admin-token
 curl -s $API/projects -H "Authorization: Bearer $TOKEN" | jq
 ```
 
-Four things follow from that split:
+Five things follow from that split:
 
 - **What you may do depends on who you are.** A session is bound to an account, so its instance role
   and its per-project memberships decide every call — see
   [Accounts and Permissions](Accounts-and-Permissions). `ADMIN_TOKEN` always acts as `root`.
+- **An API token can never do more than the account that minted it.** Its scope is checked *after*
+  that account's own role and membership, so narrowing it (to one project, or to a handful of routes)
+  is the only direction it can move. Revoking it takes effect on the very next request — nothing caches
+  `revoked_at`.
 - **A cookie request that changes something must come from this site.** The server checks
   `Sec-Fetch-Site`, falling back to `Origin` and `Referer`, and answers `403 csrf_blocked` otherwise.
   Bearer requests are exempt: they carry no ambient credential, which is why `curl` and CI — sending
   neither header — work unchanged.
 - **`ADMIN_TOKEN` has no account behind it.** The endpoints that are about *your* account
-  (`/api/auth/password`, `/api/auth/sessions`) refuse it with `403 token_has_no_account`.
+  (`/api/auth/password`, `/api/auth/sessions`) refuse it with `403 token_has_no_account`. An API token
+  does have an account behind it and may use them.
 - **A project you cannot reach answers `404`, not `403`**, the same as a project that does not exist,
   so ids cannot be probed. A route you may reach but not use in that way answers `403`.
 
@@ -113,6 +119,33 @@ ID=$(curl -s $API/users -H "Authorization: Bearer $TOKEN" | jq -r '.[] | select(
 curl -s -X POST $API/users/$ID/password -H "Authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' -d '{}' | jq -r .temporaryPassword
 ```
+
+## API tokens
+
+`/api/tokens*` needs only a session — any account may manage its **own** tokens, and there is no
+admin view over anyone else's. This is how you hand a script or a CI job a credential narrower than
+`ADMIN_TOKEN`: name it, optionally pin it to one project and an expiry date, and list exactly which
+routes it may call.
+
+| Method & path | Description |
+|---------------|-------------|
+| `GET /api/tokens` | Your own tokens: `id`, `name`, `prefix`, `scope`, `projectId`, `createdAt`, `lastUsedAt`, `revokedAt`, `expiresAt`. Never the secret |
+| `POST /api/tokens` | `{ name?, scope, projectId?, expiresAt? }` → `201 { token, secret }`. `scope` is one or more `"<METHOD> <route template>"` strings, such as `"POST /api/projects/:id/reindex"` — shaped like the policy table's own keys. Mint only checks that shape and, if given, that `expiresAt` is in the future; it does not check an entry against your own role, nor `projectId` against your own projects. What actually keeps the token bounded is that every request re-checks your *live* role and project access: a scope entry or `projectId` you cannot reach at request time simply never matches anything. `secret` is returned this once and never again |
+| `DELETE /api/tokens/:tokenId` | Revoke one of your own tokens → `204`. Takes effect on the very next request |
+
+```bash
+# mint a token that can only reindex one project — /api/tokens needs a session, not
+# ADMIN_TOKEN, so sign in first (see "Setup and sign-in" above) and reuse the cookie jar.
+# scope uses the route's own ":id" template, not the concrete $P — matching is exact-string
+# against the policy table's keys, so a literal id here would never match a real request.
+# a cookie-authenticated request that changes something needs this header too, see the CSRF
+# rule above — curl never sends it on its own, unlike a real page's fetch would
+curl -s -X POST $API/tokens -b jar \
+  -H 'content-type: application/json' -H 'Sec-Fetch-Site: same-origin' \
+  -d '{"name":"ci-reindex","scope":["POST /api/projects/:id/reindex"],"projectId":"'"$P"'"}' | jq
+```
+
+Deleting the project named in `projectId` deletes the token with it, rather than widening its reach.
 
 ## Project members
 

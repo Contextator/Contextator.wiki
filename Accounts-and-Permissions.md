@@ -10,6 +10,7 @@ in as themselves, and what they can do follows from their role.
 - [Members of one project](#members-of-one-project)
 - [Passwords](#passwords)
 - [Sessions](#sessions)
+- [API tokens: your own scoped credential](#api-tokens-your-own-scoped-credential)
 - [`ADMIN_TOKEN`: access for scripts](#admin_token-access-for-scripts)
 - [When nobody can sign in](#when-nobody-can-sign-in)
 - [What accounts do not cover](#what-accounts-do-not-cover)
@@ -233,11 +234,37 @@ The dashboard has no page listing your own open sessions; the API does, at `GET 
 along with `DELETE /api/auth/sessions?scope=others|all` to end them. See
 [Admin API](Admin-API#setup-and-sign-in).
 
+## API tokens: your own scoped credential
+
+*API tokens* in the account menu (`#/~tokens`) mints a bearer credential — `Authorization: Bearer
+ctxk_…` — that belongs to your account and can never do more than you can. Unlike `ADMIN_TOKEN` it
+is:
+
+- **Named.** So you can tell "ci-reindex" from "old laptop script" a year from now.
+- **Scoped.** You pick exactly which routes it may call, written the same way the policy table
+  itself is — `POST /api/projects/:id/reindex`, for instance, and nothing else. Adding a route your
+  own role cannot reach is not refused at creation, but it never matters: every request re-checks
+  your *live* role, so such an entry just never matches anything.
+- **Optionally restricted to one project.** Leave it unset and the token reaches every project you
+  can; set it and the token is refused everywhere else. Deleting that project deletes the token with
+  it.
+- **Optionally time-limited.** Give it an expiry date and it stops working on its own.
+- **Revocable on its own**, from the same page, without touching anyone else's access or restarting
+  anything — takes effect on your very next request.
+
+The secret is shown once, at creation, and never again; only its first eight characters and its name
+are shown afterward. See [Admin API](Admin-API#api-tokens) for the request shape.
+
+This is the credential to reach for when a script or a CI job needs its own access: narrower than
+`ADMIN_TOKEN`, and one you can take back without anyone else noticing.
+
 ## `ADMIN_TOKEN`: access for scripts
 
 `ADMIN_TOKEN` is still there and still works, but it is not the dashboard's lock any more. It is
 **machine access to `/api/*`** — `Authorization: Bearer <token>` — acting with `root` permissions, for
-scripts, CI and cron jobs that have no person behind them.
+scripts, CI and cron jobs that have no person behind them. **Prefer an API token above** for anything
+that does not genuinely need the whole instance: it can be scoped down, and revoked without an
+environment-variable edit and a restart.
 
 ```bash
 curl -s http://localhost:3444/api/projects -H "Authorization: Bearer $ADMIN_TOKEN" | jq
