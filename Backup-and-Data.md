@@ -125,9 +125,8 @@ nobody reads the log of is one that stopped working on a date nobody can name.
 docker exec contextator sh -c 'mkdir -p /data/backups'
 docker cp contextator-2026-09-22.tar.gz contextator:/data/backups/
 
-# Reads the manifest, checks everything, writes nothing:
+# Reads the manifest and every refusal, writes nothing:
 docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz --check
-
 docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz
 docker compose restart contextator
 ```
