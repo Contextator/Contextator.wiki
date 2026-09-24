@@ -108,4 +108,7 @@ curl -X POST http://localhost:3444/api/projects/$PROJECT_ID/reindex \
 not something a cron entry can hold. See [Admin API](Admin-API#authentication).
 
 Because indexing is incremental, running this every few minutes costs almost nothing when nothing
-changed — and it is the only option for Notion, which has no push webhook.
+changed — and Notion is not exempt so much as different: once verified, it delivers its own push
+webhook (paste Notion's token into the connection's Webhooks tab, rather than the URL-and-secret
+pattern above). This schedule is still the fallback for a source with no webhook at all, and for the
+one gap Notion's own webhook does not close — an unshared page, which only a full run notices.

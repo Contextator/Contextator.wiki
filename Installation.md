@@ -172,14 +172,16 @@ Helm chart for the same `-slim` + external-database topology above:
 ```sh
 helm install ctx ./charts/contextator \
   --set database.url="postgres://user:password@db.example.com:5432/contextator" \
+  --set image.repository="<your-registry>/<your-image>" \
   --set image.tag="<your-slim-image-tag>"
 ```
 
 It deploys exactly one Pod (no `replicaCount` — MCP sessions and the indexer both live in that one
 process, so a second replica would not share either) and, like the `-slim` image, refuses to install
 without `DATABASE_URL` or an equivalent Secret. `image.tag` has no default either — `contextator/contextator`
-does not publish a `-slim` tag on Docker Hub yet, so point it at an image you built and pushed yourself
-until one is. `SECRET_KEY` is never plaintext in the chart's values: either point it at a Secret you
+does not publish a `-slim` tag on Docker Hub yet, so build the `slim` target yourself, push it to your
+own registry, and point `image.repository`/`image.tag` at it until an official tag ships.
+`SECRET_KEY` is never plaintext in the chart's values: either point it at a Secret you
 manage, or let the chart generate and keep one stable across upgrades. See `charts/contextator/README.md`
 in the repository for the full install guide — persistence, probes, security context, and measured
 resource sizing — and ADR-0078 for the reasoning.

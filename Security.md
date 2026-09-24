@@ -170,7 +170,8 @@ steps before that key is retired.
 While you still have the old key you can put it back in `SECRET_KEY` for the duration of the restore
 and the archive restores normally. That gives you the pre-rotation instance, old key and all: it is a
 rollback, not a step of the rotation. It will never give you that archive restored into the rotated
-instance. So finish a rotation with one of these, and decide which *before* step 2:
+instance. So a rotation has a fifth step that is about backups rather than keys — one of these, decided
+*before* step 2:
 
 - **Take a fresh backup right after step 2** and treat it as the oldest one you can restore — step 2 is
   where the older archives stop working, and a dump taken after it is written under the new key and
@@ -180,7 +181,6 @@ instance. So finish a rotation with one of these, and decide which *before* step
   you keep backups for longer than you go between rotations.
 
 See [Backup and Data](Backup-and-Data) for what is and is not in an archive.
-
 
 ## Things Contextator does not defend against
 

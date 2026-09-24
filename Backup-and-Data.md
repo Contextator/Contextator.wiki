@@ -99,13 +99,13 @@ be re-entered by hand. The restore below will not let that happen quietly.
 
 **And keep the key you retire.** `SECRET_KEY` can be rotated — [Security](Security#rotating-secret_key)
 is the four-step runbook — and a rotation makes every archive taken before it unrestorable by this
-instance. The fingerprint in that older archive names the old key, the instance now holds the new one,
-and the restore refuses before it writes. It is right to refuse: the tokens inside that dump were
-encrypted with the key that was retired. So each rotation ends with one of two choices, and the moment
-to make it is *before* you delete the old key:
+instance, from step 2 onward, not step 4. The fingerprint in that older archive names the old key, the
+instance now holds the new one, and the restore refuses before it writes. It is right to refuse: the
+tokens inside that dump were encrypted with the key that was retired. So a rotation has a fifth step
+that is about backups rather than keys, and the moment to decide it is *before* step 2:
 
-- **Take a fresh backup straight after the rotation** and treat it as the oldest one you can restore.
-  Right for a routine rotation.
+- **Take a fresh backup right after step 2** and treat it as the oldest one you can restore. Right for
+  a routine rotation.
 - **Keep the retired key with the archives that still need it**, labelled, and somewhere those archives
   are not. Necessary if you keep backups for longer than you go between rotations.
 
@@ -364,6 +364,8 @@ Then update `.env` before the next start.
    ```bash
    docker exec contextator sh -c 'mkdir -p /data/backups'
    docker cp contextator-2026-09-22.tar.gz contextator:/data/backups/
+   # Reads the manifest and every refusal, writes nothing:
+   docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz --check
    docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz
    docker compose restart contextator
    ```

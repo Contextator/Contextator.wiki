@@ -88,7 +88,7 @@ because the rest describes the machine. The fields a monitor watches are in both
 | `POST /api/setup` | `{ code, username, displayName?, email?, password }` → `201 { user }`, and the session cookie. Creates the first `root` account. `403 invalid_setup_code`, `409` once an account exists. Public |
 | `POST /api/auth/login` | `{ username, password }` → `{ user, mustChangePassword }` and the cookie. `401 invalid_credentials` for both a wrong password and an unknown username, `403 account_disabled`, `429` with `Retry-After` when rate-limited. Public |
 | `POST /api/auth/logout` | Revokes this session and clears the cookie → `204`. Idempotent |
-| `GET /api/auth/me` | The signed-in account, its role, and — for a `member` — its per-project roles in `projects`. Also `oidc` (`{ enabled, buttonLabel }`), `canLinkOidc` (`false` for root) and `federatedProviders` — see [Single sign-on](#single-sign-on) below |
+| `GET /api/auth/me` | The signed-in account, its role, `authKind` (`session`\|`token`\|`apiToken` — a dashboard session, `ADMIN_TOKEN`, or an API token, [ADR-0080](../.ssot/ADR.md#adr-0080)), and — for a `member` — its per-project roles in `projects`. Also `oidc` (`{ enabled, buttonLabel }`), `canLinkOidc` (`false` for root) and `federatedProviders` — see [Single sign-on](#single-sign-on) below |
 | `POST /api/auth/password` | `{ currentPassword, newPassword }` → `204`. Clears `mustChangePassword` and revokes this account's **other** sessions |
 | `GET /api/auth/sessions` | Your own live sessions: when each started, when it was last seen, its user agent and IP, and which one is `current` |
 | `DELETE /api/auth/sessions?scope=others\|all` | End them → `204`. `others` is the default; `all` signs you out too |
@@ -109,9 +109,9 @@ cannot).
 | Method & path | Description |
 |---------------|-------------|
 | `GET /api/auth/oidc/login` | Redirects to the identity provider to sign in. Public — the browser has no session yet |
-| `GET /api/auth/oidc/callback` | The identity provider redirects here with the code. Public — it is the provider calling, not the browser directly. Refuses to sign a `root` account in (`root_local_only`), even one whose link was made before a promotion to `root` — the role is re-read off the account at callback time, not assumed from when the link was made |
+| `GET /api/auth/oidc/callback` | The identity provider sends the **browser** back here with the code, by redirect — not a server-to-server call from the provider. Public, for the same reason `oidc/login` is: there is no session yet at this point either. Refuses to sign a `root` account in (`root_local_only`), even one whose link was made before a promotion to `root` — the role is re-read off the account at callback time, not assumed from when the link was made |
 | `POST /api/auth/oidc/link` | Self-service, for an already signed-in account: starts the same redirect, but to *connect* the provider to this account rather than sign in fresh. A `POST`, so the same-site check applies. → `200 { url }` to navigate to. Refused for root (`403 root_local_only`) — root never signs in over SSO |
-| `DELETE /api/auth/oidc/link` | Removes the caller's own linked identity → `204`. Scoped to your own account; there is no admin surface over another account's link. Not refused for root — a link made before a promotion to root stays in place until removed, and this is how. Also revokes every session and API token the account holds, including the one making this call ([ADR-0077](../.ssot/ADR.md#adr-0077), tur 6 addendum) |
+| `DELETE /api/auth/oidc/link` | Removes the caller's own linked identity → `204`. Scoped to your own account; there is no admin surface over another account's link. Not refused for root — a link made before a promotion to root stays in place until removed, and this is how. Also revokes every session and API token the account holds, including the one making this call ([ADR-0077](../.ssot/ADR.md#adr-0077), tur 6 addendum). **`409 last_sign_in_method`** — nothing removed, nothing revoked — when the account has no local password and this link is its only way to sign in; an admin sets a password first with `POST /api/users/:id/password`, and the unlink then succeeds ([ADR-0081](../.ssot/ADR.md#adr-0081)) |
 
 ## Accounts
 
@@ -145,7 +145,8 @@ curl -s -X POST $API/users/$ID/password -H "Authorization: Bearer $TOKEN" \
 `/api/tokens*` needs only a session — any account may manage its **own** tokens, and there is no
 admin view over anyone else's. This is how you hand a script or a CI job a credential narrower than
 `ADMIN_TOKEN`: name it, optionally pin it to one project and an expiry date, and list exactly which
-routes it may call.
+routes it may call. The dashboard's own **Account menu → API tokens** page is a client of exactly
+these endpoints — mint, list and revoke there without touching `curl` at all.
 
 | Method & path | Description |
 |---------------|-------------|
