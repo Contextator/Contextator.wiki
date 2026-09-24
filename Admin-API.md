@@ -34,9 +34,10 @@ Five things follow from that split:
   `Sec-Fetch-Site`, falling back to `Origin` and `Referer`, and answers `403 csrf_blocked` otherwise.
   Bearer requests are exempt: they carry no ambient credential, which is why `curl` and CI — sending
   neither header — work unchanged.
-- **`ADMIN_TOKEN` has no account behind it.** The endpoints that are about *your* account
-  (`/api/auth/password`, `/api/auth/sessions`) refuse it with `403 token_has_no_account`. An API token
-  does have an account behind it and may use them.
+- **No bearer token has an account behind it, as far as these routes are concerned.** The endpoints
+  that are about *your* account (`/api/auth/password`, `/api/auth/sessions`) require a session — that
+  check refuses `ADMIN_TOKEN` and an API token alike with `403 token_has_no_account`, even a token
+  scoped to allow the exact route. Only a browser holding a session cookie can reach them.
 - **A project you cannot reach answers `404`, not `403`**, the same as a project that does not exist,
   so ids cannot be probed. A route you may reach but not use in that way answers `403`.
 

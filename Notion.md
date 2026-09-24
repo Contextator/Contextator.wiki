@@ -64,7 +64,7 @@ whose `last_edited_time` changed**. A page that is no longer shared, or was dele
 removed.
 
 Notion delivers its own push webhook once verified — see [Push Webhooks](Push-Webhooks#without-webhooks)
-for setup — but it does not close every gap (an unshared page notices only on a full run). Until it is
+for setup — but it does not close every gap (an unshared page is noticed only on a full run). Until it is
 verified, or for that gap, syncing happens when a run happens: press **Sync** on the source,
 **Re-index** on the project, or call `POST /api/projects/:id/reindex` on a schedule — see
 [Admin API](Admin-API).
