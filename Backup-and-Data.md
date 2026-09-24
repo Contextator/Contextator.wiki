@@ -99,11 +99,12 @@ be re-entered by hand. The restore below will not let that happen quietly.
 
 **And keep the key you retire.** `SECRET_KEY` can be rotated — [Security](Security#rotating-secret_key)
 is the four-step runbook — and rotating it, then retiring the old key, invalidates every archive taken
-before the rotation. The fingerprint in that older archive names a key the instance no longer holds,
-and the restore refuses before it writes. It is right to refuse: the tokens inside that dump were
-encrypted with the key that was retired. Exactly when the refusal starts, and what to do about backups
-from before a rotation, is the runbook's business — see
-[Security#rotating-secret_key](Security#rotating-secret_key) for the two ways to handle it.
+before the rotation that carries a private git or Notion token encrypted under it. The fingerprint in
+that older archive names a key the instance no longer holds, and for that archive the restore refuses
+before it writes — an archive with no such token restores anyway. It is right to refuse where it does:
+the tokens inside that dump were encrypted with the key that was retired and cannot be re-derived.
+Exactly when the refusal starts, and what to do about backups from before a rotation, is the runbook's
+business and covers the two ways to handle it.
 
 ### The model cache
 

@@ -190,9 +190,11 @@ See [Backup and Data](Backup-and-Data) for what is and is not in an archive.
 - **Rate limiting.** Signing in is limited, per IP address and per account. Nothing else is: not the
   rest of `/api/*`, and not `/mcp/*`, where a token-protected project is no exception — a client
   holding a token can ask as often as it likes. The network boundary is the control.
-- **Anything beyond a password.** There is no two-factor authentication and no single sign-on; an
-  account is a username and a password. The record of who did what is the server log — accounts
-  created, passwords reset, failed sign-ins — not a page in the dashboard.
+- **Two-factor authentication.** There is none; a local account is a username and a password. Single
+  sign-on is separate — an instance with an OIDC provider configured offers it alongside a password
+  ([ADR-0080](../.ssot/ADR.md#adr-0080), [ADR-0081](../.ssot/ADR.md#adr-0081)) — and the record of who
+  did what is the audit log at `#/~audit` in the dashboard, root and admin only, not just the server
+  log.
 - **Per-user or per-document rules on `/mcp/*`.** A project token is a credential for the whole
   endpoint, not an identity. It grants every document in the project, to whoever holds it, with no
   audit trail beyond *this token was last used at*. Dashboard roles do not reach `/mcp/*` — a `viewer`

@@ -117,7 +117,8 @@ connect time direct the calling agent to write its query in that language.
 ### How often does it re-index?
 
 When you ask it to: the dashboard button, the API, or a push webhook. Indexing is incremental, so
-frequent runs are cheap. Notion has no push webhook, so a scheduled API call is the way there.
+frequent runs are cheap. Notion has its own push webhook too, once verified — see
+[Push Webhooks](Push-Webhooks#without-webhooks) — otherwise a scheduled API call is the way there.
 
 ### Will re-indexing re-embed everything?
 
