@@ -98,16 +98,12 @@ every private git repository and Notion integration holding a token it cannot re
 be re-entered by hand. The restore below will not let that happen quietly.
 
 **And keep the key you retire.** `SECRET_KEY` can be rotated — [Security](Security#rotating-secret_key)
-is the four-step runbook — and a rotation makes every archive taken before it unrestorable by this
-instance, from step 2 onward, not step 4. The fingerprint in that older archive names the old key, the
-instance now holds the new one, and the restore refuses before it writes. It is right to refuse: the
-tokens inside that dump were encrypted with the key that was retired. So a rotation has a fifth step
-that is about backups rather than keys, and the moment to decide it is *before* step 2:
-
-- **Take a fresh backup right after step 2** and treat it as the oldest one you can restore. Right for
-  a routine rotation.
-- **Keep the retired key with the archives that still need it**, labelled, and somewhere those archives
-  are not. Necessary if you keep backups for longer than you go between rotations.
+is the four-step runbook — and rotating it, then retiring the old key, invalidates every archive taken
+before the rotation. The fingerprint in that older archive names a key the instance no longer holds,
+and the restore refuses before it writes. It is right to refuse: the tokens inside that dump were
+encrypted with the key that was retired. Exactly when the refusal starts, and what to do about backups
+from before a rotation, is the runbook's business — see
+[Security#rotating-secret_key](Security#rotating-secret_key) for the two ways to handle it.
 
 ### The model cache
 

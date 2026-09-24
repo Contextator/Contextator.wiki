@@ -109,7 +109,7 @@ cannot).
 | Method & path | Description |
 |---------------|-------------|
 | `GET /api/auth/oidc/login` | Redirects to the identity provider to sign in. Public — the browser has no session yet |
-| `GET /api/auth/oidc/callback` | The identity provider sends the **browser** back here with the code, by redirect — not a server-to-server call from the provider. Public, for the same reason `oidc/login` is: there is no session yet at this point either. Refuses to sign a `root` account in (`root_local_only`), even one whose link was made before a promotion to `root` — the role is re-read off the account at callback time, not assumed from when the link was made |
+| `GET /api/auth/oidc/callback` | The identity provider sends the **browser** back here with the code, by redirect — not a server-to-server call from the provider. Public because a sign-in arrives with no session yet; a link arrives with the session that started it, carried by the browser's own cookie on the redirect. Refuses to sign a `root` account in (`root_local_only`), even one whose link was made before a promotion to `root` — the role is re-read off the account at callback time, not assumed from when the link was made |
 | `POST /api/auth/oidc/link` | Self-service, for an already signed-in account: starts the same redirect, but to *connect* the provider to this account rather than sign in fresh. A `POST`, so the same-site check applies. → `200 { url }` to navigate to. Refused for root (`403 root_local_only`) — root never signs in over SSO |
 | `DELETE /api/auth/oidc/link` | Removes the caller's own linked identity → `204`. Scoped to your own account; there is no admin surface over another account's link. Not refused for root — a link made before a promotion to root stays in place until removed, and this is how. Also revokes every session and API token the account holds, including the one making this call ([ADR-0077](../.ssot/ADR.md#adr-0077), tur 6 addendum). **`409 last_sign_in_method`** — nothing removed, nothing revoked — when the account has no local password and this link is its only way to sign in; an admin sets a password first with `POST /api/users/:id/password`, and the unlink then succeeds ([ADR-0081](../.ssot/ADR.md#adr-0081)) |
 
@@ -316,7 +316,7 @@ curl -s -X POST "$API/projects/$P/sources/$S/uploads/$SESSION/commit?mode=add" \
 | `401` | No credential, or a wrong one. `setup_required` means this instance has no account yet |
 | `403` | Signed in, but not allowed: `forbidden`, `csrf_blocked`, `password_change_required`, `account_disabled`, `token_has_no_account` |
 | `404` | Unknown project, source or session — **and** any project this account has no access to |
-| `409` | Duplicate name, the project is indexing, setup is already complete, or the last root account |
+| `409` | Duplicate name, the project is indexing, setup is already complete, or the last root account. `DELETE /api/auth/oidc/link` answers `409 last_sign_in_method` instead when the account has no local password — unlinking would leave it no way to sign in, so nothing is removed until an admin sets one |
 | `429` | Too many sign-in attempts. `Retry-After` and `retryAfterSec` say how long |
 | `500` | Internal error — the response says only that; the details are in the logs |
 
