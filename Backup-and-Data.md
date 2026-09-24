@@ -79,7 +79,7 @@ rollback, not a backup.
 
 | | |
 |---|---|
-| `database.dump` | Every project, source, document, chunk, embedding, account, session, MCP token, audit event and logged search — including the **encrypted** git and Notion tokens |
+| `database.dump` | Every project, source, document, chunk, embedding, account, session, MCP token, audit event and logged search — including the **encrypted** git, Notion and Confluence tokens |
 | `data/…` | The files of every **upload** source. For uploads this is the only copy in existence; git checkouts and Notion pulls are not in here because they can be re-cloned and re-pulled |
 | `manifest.json` | What the archive is, what is in it, and which `SECRET_KEY` it needs. It is the first entry, so it can be read without unpacking the rest |
 | `README.txt` | The same thing in prose, for whoever opens the archive in a year |
