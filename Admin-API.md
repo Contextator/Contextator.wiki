@@ -40,8 +40,13 @@ Five things follow from that split:
 - **A project you cannot reach answers `404`, not `403`**, the same as a project that does not exist,
   so ids cannot be probed. A route you may reach but not use in that way answers `403`.
 
-`GET /api/health`, `GET /api/setup/status`, `POST /api/setup` and `POST /api/auth/login` are the only
-endpoints reachable with no credential at all.
+`GET /api/health`, `GET /api/setup/status`, `POST /api/setup`, `POST /api/auth/login`,
+`GET /api/auth/oidc/login` and `GET /api/auth/oidc/callback` are the only endpoints reachable with no
+credential at all — the last two because the browser has no session yet when it asks for the redirect,
+and the identity provider itself calls the callback. Linking an already signed-in account to that same
+provider (`POST /api/auth/oidc/link`, `DELETE /api/auth/oidc/link` — see
+[Accounts and Permissions](Accounts-and-Permissions#linking-or-unlinking-your-own-account)) is different: it needs the caller's
+own session, same as any other self-service account endpoint.
 
 ---
 
@@ -83,7 +88,7 @@ because the rest describes the machine. The fields a monitor watches are in both
 | `POST /api/setup` | `{ code, username, displayName?, email?, password }` → `201 { user }`, and the session cookie. Creates the first `root` account. `403 invalid_setup_code`, `409` once an account exists. Public |
 | `POST /api/auth/login` | `{ username, password }` → `{ user, mustChangePassword }` and the cookie. `401 invalid_credentials` for both a wrong password and an unknown username, `403 account_disabled`, `429` with `Retry-After` when rate-limited. Public |
 | `POST /api/auth/logout` | Revokes this session and clears the cookie → `204`. Idempotent |
-| `GET /api/auth/me` | The signed-in account, its role, and — for a `member` — its per-project roles in `projects` |
+| `GET /api/auth/me` | The signed-in account, its role, and — for a `member` — its per-project roles in `projects`. Also `oidc` (`{ enabled, buttonLabel }`), `canLinkOidc` (`false` for root) and `federatedProviders` — see [Single sign-on](#single-sign-on) below |
 | `POST /api/auth/password` | `{ currentPassword, newPassword }` → `204`. Clears `mustChangePassword` and revokes this account's **other** sessions |
 | `GET /api/auth/sessions` | Your own live sessions: when each started, when it was last seen, its user agent and IP, and which one is `current` |
 | `DELETE /api/auth/sessions?scope=others\|all` | End them → `204`. `others` is the default; `all` signs you out too |
@@ -95,10 +100,25 @@ curl -s -c jar -X POST $API/auth/login -H 'content-type: application/json' \
 curl -s -b jar $API/auth/me | jq
 ```
 
+## Single sign-on
+
+Only present when this instance has an OIDC provider configured ([ADR-0077](../.ssot/ADR.md#adr-0077)
+— see [Accounts and Permissions](Accounts-and-Permissions#linking-or-unlinking-your-own-account) for who can link and why root
+cannot).
+
+| Method & path | Description |
+|---------------|-------------|
+| `GET /api/auth/oidc/login` | Redirects to the identity provider to sign in. Public — the browser has no session yet |
+| `GET /api/auth/oidc/callback` | The identity provider redirects here with the code. Public — it is the provider calling, not the browser directly. Refuses to sign a `root` account in (`root_local_only`), even one whose link was made before a promotion to `root` — the role is re-read off the account at callback time, not assumed from when the link was made |
+| `POST /api/auth/oidc/link` | Self-service, for an already signed-in account: starts the same redirect, but to *connect* the provider to this account rather than sign in fresh. A `POST`, so the same-site check applies. → `200 { url }` to navigate to. Refused for root (`403 root_local_only`) — root never signs in over SSO |
+| `DELETE /api/auth/oidc/link` | Removes the caller's own linked identity → `204`. Scoped to your own account; there is no admin surface over another account's link. Not refused for root — a link made before a promotion to root stays in place until removed, and this is how. Also revokes every session and API token the account holds, including the one making this call ([ADR-0077](../.ssot/ADR.md#adr-0077), tur 6 addendum) |
+
 ## Accounts
 
 `/api/users/*` needs `admin` or `root`. Only a `root` account may create, change or delete another
-`root` account.
+`root` account. `PATCH /api/users/:id` refuses `409 root_requires_unlink` when asked to set
+`role: "root"` on an account that still has a linked SSO identity — unlink it first with
+`DELETE /api/auth/oidc/link` above ([ADR-0077](../.ssot/ADR.md#adr-0077), tur 6 addendum).
 
 | Method & path | Description |
 |---------------|-------------|
@@ -130,7 +150,7 @@ routes it may call.
 | Method & path | Description |
 |---------------|-------------|
 | `GET /api/tokens` | Your own tokens: `id`, `name`, `prefix`, `scope`, `projectId`, `createdAt`, `lastUsedAt`, `revokedAt`, `expiresAt`. Never the secret |
-| `POST /api/tokens` | `{ name?, scope, projectId?, expiresAt? }` → `201 { token, secret }`. `scope` is one or more `"<METHOD> <route template>"` strings, such as `"POST /api/projects/:id/reindex"` — shaped like the policy table's own keys. Mint only checks that shape and, if given, that `expiresAt` is in the future; it does not check an entry against your own role, nor `projectId` against your own projects. What actually keeps the token bounded is that every request re-checks your *live* role and project access: a scope entry or `projectId` you cannot reach at request time simply never matches anything. `secret` is returned this once and never again |
+| `POST /api/tokens` | `{ name?, scope, projectId?, expiresAt? }` → `201 { token, secret }`. `scope` is one or more `"<METHOD> <route template>"` strings, such as `"POST /api/projects/:id/reindex"` — shaped like the policy table's own keys. Mint only checks that shape and, if given, that `expiresAt` is in the future; it does not check an entry against your own role, nor `projectId` against your own projects. What actually keeps the token bounded is that every request re-checks your *live* role and project access: a scope entry or `projectId` you cannot reach at request time simply never matches anything. `secret` is returned this once and never again. `401 session_revoked` if your session was revoked before the mint could run — the check and the insert both happen under the same per-account lock that an unlink uses to revoke sessions and tokens together, so the two never race |
 | `DELETE /api/tokens/:tokenId` | Revoke one of your own tokens → `204`. Takes effect on the very next request |
 
 ```bash

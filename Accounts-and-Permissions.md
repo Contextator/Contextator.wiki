@@ -5,6 +5,7 @@ in as themselves, and what they can do follows from their role.
 
 - [First run: the setup code](#first-run-the-setup-code)
 - [Signing in](#signing-in)
+- [Federated sign-in (OIDC SSO)](#federated-sign-in-oidc-sso)
 - [Roles](#roles)
 - [The Users page](#the-users-page)
 - [Members of one project](#members-of-one-project)
@@ -85,6 +86,61 @@ Signing in sets one cookie, `contextator_session`. It is `HttpOnly`, `SameSite=L
 
 > **On a plain-HTTP LAN address, set `AUTH_COOKIE_SECURE=0`.** Otherwise the browser is told to keep the
 > cookie for HTTPS only, drops it, and the dashboard bounces back to `/login` forever.
+
+## Federated sign-in (OIDC SSO)
+
+If the operator has set `OIDC_ISSUER_URL`, `/login` shows a second button — labelled
+`OIDC_BUTTON_LABEL` (*Single sign-on* by default) — next to the username-and-password form. The
+password form never goes away: this is an additional door, not a replacement for the first one.
+
+A few things worth knowing before you rely on it:
+
+- **It signs you into an account that already exists here, matched to your identity at the provider.**
+  Matching is by the provider's own subject identifier, not by your e-mail address, so changing your
+  e-mail at the provider does not disconnect you and cannot accidentally connect you to someone else's
+  account.
+- **Whether a new account can be created this way at all is the operator's choice**
+  (`OIDC_AUTO_PROVISION`), and it is off by default. If it is off and nobody has linked your identity to
+  an account here yet, signing in through the provider is refused. If you already have a local account,
+  sign in with it once and connect the provider yourself — see
+  [Linking or unlinking your own account](#linking-or-unlinking-your-own-account) below; if you do not,
+  ask an admin to add you first, the same as any other account.
+- **When it is on, a role is assigned automatically** (`OIDC_DEFAULT_ROLE`, `member` or `admin`), the
+  same as if an admin had picked it on the [Users page](#the-users-page). It is never `root`: the first
+  account on any instance is always created through [setup](#first-run-the-setup-code), with a local
+  password.
+- **Once signed in, a federated account works exactly like any other** — the [role table](#roles)
+  applies the same way, tokens and sessions behave the same way, and nothing about what you can reach
+  depends on how you signed in.
+- **If the identity provider is unreachable, local password sign-in is unaffected.** The two doors do
+  not depend on each other.
+
+### Linking or unlinking your own account
+
+Once signed in — by password or by the provider — every non-root account can connect or disconnect its
+own federated identity from the account page (`#/~tokens`, the same page as your API tokens, under
+**Single sign-on**). Connecting starts the identical provider redirect the login button uses, but links
+the identity it comes back with to your *current* session instead of signing you into whichever account
+already owns it; disconnecting removes it immediately, and also revokes every session and API token the
+account holds — including the session doing the disconnecting — so you land back at the login screen and
+sign in with your password again afterward.
+
+- **An account with a linked identity cannot be promoted to root.** The root account cannot link an
+  identity provider in the first place — the control never appears for it in the dashboard, and the API
+  refuses the attempt (`403 root_local_only`) even called directly — and the reverse direction is guarded
+  too: granting `root` to an account that still has a linked identity is refused
+  (`409 root_requires_unlink`) on the Users page and at the API, so an account only reaches `root` after
+  unlinking. Unlinking is never refused, and is exactly the step that clears the way — an admin who wants
+  to promote a linked account disconnects it (or asks its owner to) first. As a second line of defence, a
+  session's role and sign-in method are also re-read on every request, so if an account somehow did reach
+  `root` while still linked, a session opened over SSO for it would be signed out on its very next
+  request rather than allowed to act as root.
+- **Linking a provider identity that is already linked to a different account is refused, not merged.**
+  Each identity belongs to exactly one account.
+
+There is nothing to configure from the dashboard for the provider itself — `OIDC_*` variables are set by
+the operator in the instance's environment. See [Configuration](https://github.com/Contextator/Contextator#configuration)
+for the full list.
 
 ## Roles
 
