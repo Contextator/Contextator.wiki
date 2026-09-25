@@ -190,6 +190,13 @@ in — stops a restore, because that one exists nowhere this instance can reach.
 from an instance of public repositories restores under any key, webhooks or no webhooks, and says the
 key differs.
 
+**Only a source type that uses a credential counts** — `git`, `notion` and `confluence`. An older release
+also stored a `secret` given to a `local`, `upload` or `web` source, which nothing ever read; such a secret
+does not stop a restore. A backup taken before the archive recorded which types it counted is judged on the
+rows of its own dump, still before anything is written, and says how many of each it found. After the
+restore, those unused secrets are removed and the restore prints how many it dropped. The admin API no
+longer accepts one (`400 invalid_request`).
+
 ### If you only want the database
 
 The two commands underneath are unchanged and still work:

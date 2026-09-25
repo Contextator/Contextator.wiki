@@ -112,7 +112,7 @@ cannot).
 | `GET /api/auth/oidc/login` | Redirects to the identity provider to sign in. Public — the browser has no session yet |
 | `GET /api/auth/oidc/callback` | The identity provider sends the **browser** back here with the code, by redirect — not a server-to-server call from the provider. Public because a sign-in arrives with no session yet; a link arrives with the session that started it, carried by the browser's own cookie on the redirect. Refuses to sign a `root` account in (`root_local_only`), even one whose link was made before a promotion to `root` — the role is re-read off the account at callback time, not assumed from when the link was made |
 | `POST /api/auth/oidc/link` | Self-service, for an already signed-in account: starts the same redirect, but to *connect* the provider to this account rather than sign in fresh. A `POST`, so the same-site check applies. → `200 { url }` to navigate to. Refused for root (`403 root_local_only`) — root never signs in over SSO |
-| `DELETE /api/auth/oidc/link` | Removes the caller's own linked identity → `204`. Scoped to your own account; there is no admin surface over another account's link. Not refused for root — a link made before a promotion to root stays in place until removed, and this is how. Also revokes every session and API token the account holds, including the one making this call ([ADR-0077](../.ssot/ADR.md#adr-0077), tur 6 addendum). **`409 last_sign_in_method`** — nothing removed, nothing revoked — when the account has no local password and this link is its only way to sign in; an admin sets a password first with `POST /api/users/:id/password`, and the unlink then succeeds ([ADR-0081](../.ssot/ADR.md#adr-0081)) |
+| `DELETE /api/auth/oidc/link` | Removes the caller's own linked identity → `204`. Scoped to your own account; there is no admin surface over another account's link. Not refused for root — a link made before a promotion to root stays in place until removed, and this is how. Also revokes every session and API token the account holds, including the one making this call ([ADR-0077](../.ssot/ADR.md#adr-0077), tur 6 addendum), and — in the same transaction — every MCP OAuth access and refresh token the account was issued, so an MCP client signed in as it gets `401` until it authorizes again; other accounts are untouched. The unlink's audit event records the count as `detail.revokedMcpCredentials` ([ADR-0090](../.ssot/ADR.md#adr-0090)). **`409 last_sign_in_method`** — nothing removed, nothing revoked — when the account has no local password and this link is its only way to sign in; an admin sets a password first with `POST /api/users/:id/password`, and the unlink then succeeds ([ADR-0081](../.ssot/ADR.md#adr-0081)) |
 
 ## Accounts
 
@@ -254,8 +254,8 @@ The client then sends that secret as `Authorization: Bearer ctxm_…` on `/mcp/<
 | Method & path | Description |
 |---------------|-------------|
 | `GET /api/projects/:id/sources` | The project's sources. Secrets are never returned — only `hasSecret` |
-| `POST /api/projects/:id/sources` | Add a source |
-| `PATCH /api/projects/:id/sources/:sid` | Change label, content type, config or token (`"secret": null` removes it). Type and name are immutable |
+| `POST /api/projects/:id/sources` | Add a source. `secret` is taken only by `git`, `notion` and `confluence`; on `local`, `upload` or `web` it is `400 invalid_request` naming the type. `"secret": null` — no secret — is accepted on every type |
+| `PATCH /api/projects/:id/sources/:sid` | Change label, content type, config or token (`"secret": null` removes it). Type and name are immutable. A `secret` on a `local`, `upload` or `web` source is `400 invalid_request`, as on create; one an older release already stored stays until `"secret": null` removes it |
 | `DELETE /api/projects/:id/sources/:sid` | Remove it, its documents and its files (`409` while indexing) |
 | `POST /api/projects/:id/sources/:sid/sync` | Queue a run → `202 { job }` |
 | `POST /api/projects/:id/sources/:sid/test` | Connectivity check → `{ ok, message }` |
@@ -313,6 +313,23 @@ curl -s -X POST "$API/projects/$P/sources/$S/uploads/$SESSION/commit?mode=add" \
 `POST /api/webhooks/confluence/:sourceId` — a Confluence Data Center delivery, signed with
 `X-Hub-Signature` over the per-source secret; `401 not_enabled` until the source's webhook is turned on.
 See [Push Webhooks](Push-Webhooks#confluence-data-center).
+
+## Audit log
+
+| Endpoint | What it does |
+|----------|--------------|
+| `GET /api/audit` | The audit log, newest first — root and admin only. Filters, each applied by the server: `actor`, `actorUser`, `action`, `project`, `from`, `to`, with `limit` and `cursor` for paging |
+
+`actorUser=<account id>` is matched **exactly** against the account that acted: it answers that
+account's own actions **and** those of every API token it owns, whatever the tokens are named — which the
+`actor` filter, being the recorded label, cannot. It combines with the other filters. A value that is not
+a UUID is `400 validation_failed`. The first page's `filters.accounts` lists the accounts that have events,
+as `{ id, username }`, for the dashboard's **Account** picker.
+
+```bash
+# everything one account did, through any of its tokens too
+curl -s -b jar "$API/audit?actorUser=$USER_ID" | jq
+```
 
 ## Errors
 
