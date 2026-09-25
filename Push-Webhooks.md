@@ -61,9 +61,42 @@ Signed with `X-Gitea-Signature` (newer versions also send `X-Hub-Signature-256`)
 **Repository settings → Webhooks → Add webhook**, triggering on *Repository push*, with the secret from
 the dialog. Signed with `X-Hub-Signature`.
 
+### Confluence Data Center
+
+Not a git host, but the same idea for a [Confluence](Confluence) source on Data Center, with its own
+URL (ADR-0085):
+
+```
+POST http://<your-host>/api/webhooks/confluence/<source-id>
+```
+
+A Confluence source has **no webhook until you turn it on**; until then every delivery is refused with
+`401 not_enabled` and nothing is stored.
+
+1. **Edit** the Confluence source and choose **Turn on** in the *Confluence webhook* box. A secret is
+   generated; **Copy URL** and **Copy secret**.
+2. In Confluence, **Administration → Webhooks → Create a webhook**: paste the URL and the secret and
+   choose the page events (created, updated, removed, restored, moved).
+
+Confluence signs each delivery with `X-Hub-Signature: sha256=<HMAC-SHA256 of the body>`; one that does
+not match is refused with `401 invalid_signature`. Comments, labels, attachments, likes, user and group
+changes and **blog posts** cannot change what is indexed — they are answered `200` and ignored. Anything
+else, including permission changes and an event this build does not know, queues a run.
+
+A burst of edits becomes one run, and runs are at least `WEBHOOK_MIN_INTERVAL_MINUTES` apart (5 by
+default): a webhook makes the source **look soon**, not within seconds. Every answer that is not a
+refusal is `200`, because Confluence counts anything else as a failure and stops delivering after a run
+of them. Once on, the button reads **New secret** and replaces the secret; **Turn off** removes it
+(`DELETE …/webhook-secret`), and deliveries are refused again.
+
+It does not see everything — a delivery Confluence gave up on, a page that became unreadable to the
+account without an event, deliveries Confluence skips for hours after repeated failures — so **keep the
+sync interval on**; the next scheduled sync catches what the webhook missed. Confluence Cloud cannot send
+these without a Forge or Connect app.
+
 ---
 
-## What happens on delivery
+## What happens on a git delivery
 
 1. The signature is verified against that source's secret — **before anything else happens**.
 2. The branches in the payload are compared with the source's branch. A push to another branch is
@@ -94,6 +127,7 @@ the new one into the repository settings; until you do, deliveries return `401`.
 | Delivery succeeds but nothing indexes | The push was to a different branch than the source's. Check the branch in the source dialog |
 | The git host cannot reach the URL | The server is not reachable from the internet. Use a tunnel, or fall back to a scheduled `POST /api/projects/:id/reindex` |
 | `404` | The source was deleted, or it is not a git source |
+| Confluence: `401 not_enabled` | The source's webhook is off. **Turn on** in the *Confluence webhook* box and paste the new secret into Confluence |
 
 ## Without webhooks
 

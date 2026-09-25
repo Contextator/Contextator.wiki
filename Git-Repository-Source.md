@@ -5,7 +5,8 @@ on the server and fetches the branch tip at the start of every index run — or 
 pushes, if you add a webhook.
 
 Works with any HTTPS git server: GitHub, GitLab, Bitbucket, Gitea, Forgejo, Codeberg and self-hosted
-instances.
+instances. **SSH is not supported** (ADR-0086) — for a repository reachable only over SSH, see
+[A mirror you keep yourself](#a-mirror-you-keep-yourself).
 
 ---
 
@@ -20,7 +21,7 @@ instances.
 | **Branch** | `main` | The single branch that is checked out |
 | **Subdirectory** | `docs` | Optional. Index only this folder of the repository |
 | **Access token** | – | Only for private repositories. Stored encrypted, never shown again |
-| **Username** | – | Only needed for Bitbucket app passwords |
+| **Username** | – | Only needed for GitLab deploy tokens and Bitbucket app passwords |
 | **File types** | `.md`, `.mdx` | |
 
 Press **Test connection** before saving: it lists the remote's refs without cloning and answers with
@@ -44,6 +45,7 @@ The username sent with the token depends on the provider and is detected from th
 |----------|---------------|-------------|
 | **GitHub** | `x-access-token` | Classic PAT, fine-grained PAT, App installation token |
 | **GitLab** | `oauth2` | OAuth tokens, personal and project access tokens |
+| **GitLab (deploy token)** | *the token's generated username*, e.g. `gitlab+deploy-token-42` | Put it in the **Username** field — `oauth2` is refused for a deploy token |
 | **Bitbucket Cloud** | `x-token-auth` | Repository and workspace access tokens |
 | **Bitbucket Cloud (app password)** | *your real username* | Put it in the **Username** field |
 | **Gitea / Forgejo / Codeberg / other** | `token`, or whatever you type in **Username** | |
@@ -51,10 +53,39 @@ The username sent with the token depends on the provider and is detected from th
 Credentials pasted into the URL itself (`https://user:token@host/…`) are stripped before the URL is
 stored — use the token field instead.
 
-### Recommended token scopes
+A username typed in **Username** always replaces the default in the table.
 
-Read access to the repository's contents is enough. On GitHub, a fine-grained PAT with
-*Contents: Read-only* limited to the specific repositories is the tightest useful setting.
+### Recommended: a read-only token for one repository
+
+Read access to the repository's contents is enough, and the narrowest credential each provider offers is
+the one to use:
+
+| Provider | Token | Username |
+|----------|-------|----------|
+| **GitHub** | A fine-grained PAT limited to the repository with *Contents: Read-only*, or a GitHub App installation token | leave empty |
+| **GitLab** | A project **deploy token** with `read_repository` | the token's generated username (`gitlab+deploy-token-N`) |
+| **Bitbucket Cloud** | A repository access token with *Repositories: Read* | leave empty |
+| **Gitea / Forgejo** | An access token with read scope on the repository | your username, or leave empty |
+
+Use the repository's HTTPS clone URL, e.g. `https://gitlab.example.com/group/docs.git`.
+
+### SSH is not supported
+
+Only HTTPS is read. **SSH remotes (`ssh://…`, `git@host:path`) are not supported and no SSH key can be
+stored** (ADR-0086). A repository reachable over HTTPS is reached with a token as above.
+
+### A mirror you keep yourself
+
+For a repository reachable **only** over SSH, keep a copy on the host yourself and index it as a folder:
+
+1. Clone or mirror the repository into a directory inside `ALLOWED_DOC_ROOTS`, with your own SSH key,
+   outside Contextator.
+2. Keep it current on your own schedule — a cron job running `git pull`, or a CI step.
+3. Add that directory as a [Local Directory Source](Local-Directory-Source).
+
+It is then a folder like any other: **no push webhook, no branch or subdirectory setting and no Test
+connection**, and it is exactly as fresh as your schedule keeps it. Point the source at the
+subdirectory you want indexed, and let the next scheduled or manual run pick up what the pull changed.
 
 ## How syncing works
 
@@ -84,11 +115,11 @@ queues a re-index. Full instructions and provider-by-provider screenshots of the
 
 | Symptom | Cause and fix |
 |---------|---------------|
-| *Authentication failed* on **Test connection** | Token missing, expired, or lacking read access. On Bitbucket app passwords, put your real username in **Username** |
+| *Authentication failed* on **Test connection** | Token missing, expired, or lacking read access. On Bitbucket app passwords, put your real username in **Username**; on a GitLab deploy token, its generated `gitlab+deploy-token-N` username |
 | *Branch "…" was not found on the remote* | The branch name is wrong, or the default branch is `master` rather than `main` |
 | *Subdirectory "…" does not exist in the repository* | The path is relative to the repository root and is checked against the branch you configured |
 | Documents disappeared after a failed sync | They do not — a source that cannot be read keeps its documents. Fix the cause and press **Sync** |
-| SSH URL rejected | Only HTTPS is supported. Use the HTTPS URL with a token |
+| SSH URL rejected | Only HTTPS is supported. Use the HTTPS URL with a read-only token, or [a mirror you keep yourself](#a-mirror-you-keep-yourself) |
 
 ## Notes and limits
 

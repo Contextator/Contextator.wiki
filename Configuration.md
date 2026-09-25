@@ -71,8 +71,9 @@ CONTEXTATOR_PGDATA_VOLUME=contextator-pgdata-v2     # or simply another named vo
 |----------|---------|--------------|
 | `ALLOWED_DOC_ROOTS` | `/docs` | Comma-separated. A local directory source **must** live inside one of these. This is a real security boundary — see [Security](Security) |
 | `IGNORE_GLOBS` | – | Comma-separated globs skipped while indexing, e.g. `**/CHANGELOG.md,drafts/**`. Applies to every source |
+| `CONFLUENCE_ALLOWED_HOSTS` | – | Comma-separated host names (or IP literals) a Confluence source may reach **on a private address** (`10/8`, `172.16/12`, `192.168/16`, `fc00::/7`), e.g. `wiki.corp.example`. Needed for a Data Center on the internal network; loopback, link-local (`169.254.169.254`), unspecified and multicast stay refused whatever is listed. Checked on the connected address and on every redirect (ADR-0088) — see [Confluence](Confluence#a-data-center-on-the-internal-network) |
 | `DATA_DIR` | `.data` (`/data` in the container) | Writable directory holding git checkouts, uploads and Notion pulls |
-| `SECRET_KEY` | – | At least 32 characters (`openssl rand -hex 32`). Encrypts git and Notion tokens at rest. Needed only once such a source exists; changing it invalidates stored tokens |
+| `SECRET_KEY` | – | At least 32 characters (`openssl rand -hex 32`). Encrypts git, Notion and Confluence tokens at rest. Needed only once such a source exists; changing it invalidates stored tokens |
 
 ## Uploads
 

@@ -78,6 +78,15 @@ There is nothing to fetch — the folder is read at index time. Trigger a run wh
 
 Because indexing is incremental, running it often is cheap: unchanged files are skipped by hash.
 
+### A git mirror you keep yourself
+
+This is also the way to index a repository that is reachable **only over SSH**, which the
+[Git Repository Source](Git-Repository-Source#ssh-is-not-supported) does not support. Clone it on the
+host into a directory you mount under an allowed root, keep it current with your own `git pull` on a
+schedule, and add that directory here. The `.git` directory is a dot-directory and is skipped. What
+you give up against a git source: the push webhook, the branch and subdirectory settings and **Test
+connection** — the copy is exactly as fresh as your schedule keeps it.
+
 ## Read-only mounts
 
 Mount your documentation read-only (`:ro`), as the shipped compose file does. Contextator never writes

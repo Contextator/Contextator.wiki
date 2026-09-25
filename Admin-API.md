@@ -259,7 +259,8 @@ The client then sends that secret as `Authorization: Bearer ctxm_…` on `/mcp/<
 | `DELETE /api/projects/:id/sources/:sid` | Remove it, its documents and its files (`409` while indexing) |
 | `POST /api/projects/:id/sources/:sid/sync` | Queue a run → `202 { job }` |
 | `POST /api/projects/:id/sources/:sid/test` | Connectivity check → `{ ok, message }` |
-| `POST /api/projects/:id/sources/:sid/webhook-secret` | Rotate the push-webhook secret (git only) |
+| `POST /api/projects/:id/sources/:sid/webhook-secret` | Rotate the webhook secret: git, or Confluence (turns its webhook on, or replaces the secret) |
+| `DELETE /api/projects/:id/sources/:sid/webhook-secret` | Confluence: turn the webhook off; deliveries are refused with `not_enabled` again |
 
 Adding a git source:
 
@@ -308,6 +309,10 @@ curl -s -X POST "$API/projects/$P/sources/$S/uploads/$SESSION/commit?mode=add" \
 
 `POST /api/webhooks/git/:sourceId` — authenticated by the per-source secret, **not** by an account or
 `ADMIN_TOKEN`. See [Push Webhooks](Push-Webhooks).
+
+`POST /api/webhooks/confluence/:sourceId` — a Confluence Data Center delivery, signed with
+`X-Hub-Signature` over the per-source secret; `401 not_enabled` until the source's webhook is turned on.
+See [Push Webhooks](Push-Webhooks#confluence-data-center).
 
 ## Errors
 

@@ -78,7 +78,7 @@ Then open **http://localhost:3444/** and create your first project. The whole wa
 | Files, folders and archives you upload | [Upload Source](Upload-Source) |
 | An Obsidian vault | [Obsidian Vaults](Obsidian-Vaults) |
 | A Notion workspace | [Notion](Notion) |
-| A Confluence Cloud site | [Confluence](Confluence) |
+| A Confluence Cloud site or Data Center instance | [Confluence](Confluence) |
 | A documentation site published on the web | [Documentation Site Source](Documentation-Site-Source) |
 
 ## Going deeper

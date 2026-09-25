@@ -143,7 +143,11 @@ keeps the documents it had already contributed; a failure never empties a source
 
 ### Can I use it with an SSH git remote?
 
-No — HTTPS with an access token only. See [Git Repository Source](Git-Repository-Source).
+No — SSH is not supported (ADR-0086). Use the repository's HTTPS URL with a read-only token for that
+one repository (a GitHub fine-grained token, a GitLab deploy token, a Bitbucket repository access
+token), or, for a repository reachable only over SSH, keep a mirror on the host yourself and add it as a
+[Local Directory Source](Local-Directory-Source#a-git-mirror-you-keep-yourself). See
+[Git Repository Source](Git-Repository-Source#ssh-is-not-supported).
 
 ### Can I change a source's name?
 

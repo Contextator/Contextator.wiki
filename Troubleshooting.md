@@ -92,7 +92,15 @@ a path, or mount the folder and add it to `ALLOWED_DOC_ROOTS`, then restart. See
 
 **Test connection** reports the remote's own answer. Check that the token has read access to the
 repository and has not expired. For **Bitbucket app passwords**, put your real username in the
-**Username** field — app passwords do not work with a synthetic username.
+**Username** field — app passwords do not work with a synthetic username. A **GitLab deploy token**
+needs its generated username (`gitlab+deploy-token-N`) in **Username**; the default `oauth2` is refused.
+An SSH remote is not supported — see [Git Repository Source](Git-Repository-Source#ssh-is-not-supported).
+
+### A Confluence source says ``refused: `…` resolves to a private address``
+
+The Data Center is on the internal network. Add its host to `CONFLUENCE_ALLOWED_HOSTS` and restart —
+see [Confluence](Confluence#a-data-center-on-the-internal-network). Loopback, link-local and metadata
+addresses are refused whatever is listed.
 
 ### `Subdirectory "…" does not exist in the repository`
 
@@ -198,7 +206,9 @@ The server's embedding model changed. Re-index the project — the next run is a
 ### A webhook returns `401 invalid_signature`
 
 The secret in the repository settings is not the one currently stored. Copy it again from the source
-dialog, or **Regenerate** and paste the new one. See [Push Webhooks](Push-Webhooks).
+dialog, or **Regenerate** and paste the new one. For a Confluence source, **New secret** in its
+*Confluence webhook* box does the same; `401 not_enabled` means that webhook is turned off. See
+[Push Webhooks](Push-Webhooks).
 
 ---
 

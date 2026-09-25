@@ -9,7 +9,7 @@ can have as many as it needs — they are merged into a single searchable endpoi
 | **Git repository** | A shallow checkout of one branch, optionally just one subdirectory | `git fetch` at the start of every run, or a push webhook | [Git Repository Source](Git-Repository-Source) |
 | **Upload** | Files, folders and archives (`.zip`, `.tar.gz`, `.rar`) unpacked on the server | Nothing to sync — you upload again when it changes | [Upload Source](Upload-Source) |
 | **Notion** | Pages shared with an internal integration, rendered to Markdown | The Notion API, re-rendering only pages that changed | [Notion](Notion) |
-| **Confluence** | **Cloud only.** Every page in the chosen spaces — or in every space the account can read — rendered from Confluence's storage format to Markdown, nested the way it is in the wiki | The Confluence REST API, re-rendering only pages whose version number changed | [Confluence](Confluence) |
+| **Confluence** | **Cloud, or Data Center 7.9 and later.** Every page in the chosen spaces — or in every space the account can read — rendered from Confluence's storage format to Markdown, nested the way it is in the wiki | The Confluence REST API, re-rendering only pages whose version number changed; on Data Center, optionally a signed webhook | [Confluence](Confluence) |
 | **Documentation site** | A documentation site already published on the web, read over HTTP from a `sitemap.xml`, an `llms.txt` or one start URL | Re-fetching the site; a `sitemap.xml` can be checked for changes in two requests | [Documentation Site Source](Documentation-Site-Source) |
 
 An **Obsidian vault** is a folder of Markdown, so it arrives as a local directory or as an upload —
