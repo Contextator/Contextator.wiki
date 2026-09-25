@@ -112,7 +112,7 @@ both.
 
 Wrong branch name — `master` rather than `main` is the usual cause.
 
-### Adding a private git or Notion source fails on `SECRET_KEY`
+### Adding a private git, Notion or Confluence source fails on `SECRET_KEY`
 
 Set `SECRET_KEY` (32+ characters, e.g. `openssl rand -hex 32`) and restart. It is required only once a
 source needs to store a token.
