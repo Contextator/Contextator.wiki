@@ -120,7 +120,7 @@ The startup log says which of the two it chose, with the password cut out of the
 
 ### The `-slim` image, which carries no database
 
-Every published tag has a `-slim` twin — `latest-slim`, `0.1-slim`, `0.1.0-slim` — containing the
+Every published tag from `0.2.0` on has a `-slim` twin — `latest-slim`, `0.2-slim`, `0.2.0-slim` — containing the
 application and no PostgreSQL. It is about 336 MB smaller, and on a `-slim` image `DATABASE_URL` is
 required rather than optional: started without one the container **exits immediately** and says what
 it wanted, rather than waiting for a database that was never built into it.
@@ -361,9 +361,9 @@ The schema is brought up to date automatically at startup. Your data is in volum
 an upgrade. The only upgrade that needs a decision from you is a change of embedding dimensions — see
 [Embedding Models](Embedding-Models).
 
-**Tags.** `latest` always points at the newest stable release; `0.1` tracks the latest patch inside the
-`0.1.x` line; `0.1.0` is one exact, immutable release. Pin a versioned tag for anything you upgrade
-deliberately by setting `CONTEXTATOR_TAG` in `.env` (e.g. `CONTEXTATOR_TAG=0.1.0`) — this is read at
+**Tags.** `latest` always points at the newest stable release; `0.2` tracks the latest patch inside the
+`0.2.x` line; `0.2.0` is one exact, immutable release. Pin a versioned tag for anything you upgrade
+deliberately by setting `CONTEXTATOR_TAG` in `.env` (e.g. `CONTEXTATOR_TAG=0.2.0`) — this is read at
 every start, not only the first.
 
 ---

@@ -40,7 +40,7 @@ The status pills tell you whether the server is healthy before you look at anyth
 | **Model ready / loading** | The embedding model is loaded. On a first start this says *loading* while it downloads — indexing and search do not work until it is ready |
 | `local · Xenova/paraphrase-… · 384d` | The embedding provider, model and vector dimensions currently in use |
 | `n open sessions` | MCP clients connected right now |
-| `v0.1.0` | The running version |
+| `v0.2.0` | The running version |
 
 ## Project list (left)
 
@@ -134,7 +134,7 @@ survives restarts, unlike the live progress view.
 ## Footer
 
 Every page of the dashboard ends with the same two-part footer. On the left, the copyright line with the
-running version: *Copyright © 2026 Contextator v0.1.0 is a Tunedness production.* On the right, five
+running version: *Copyright © 2026 Contextator v0.2.0 is a Tunedness production.* On the right, five
 pages that open as ordinary URLs and need no account:
 
 | Page | What it is |
