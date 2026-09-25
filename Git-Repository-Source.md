@@ -21,7 +21,7 @@ instances. **SSH is not supported** (ADR-0086) — for a repository reachable on
 | **Branch** | `main` | The single branch that is checked out |
 | **Subdirectory** | `docs` | Optional. Index only this folder of the repository |
 | **Access token** | – | Only for private repositories. Stored encrypted, never shown again |
-| **Username** | – | Only needed for GitLab deploy tokens and Bitbucket app passwords |
+| **Username** | – | Only needed for a GitLab deploy token (`gitlab+deploy-token-N`) |
 | **File types** | `.md`, `.mdx` | |
 
 Press **Test connection** before saving: it lists the remote's refs without cloning and answers with
@@ -115,7 +115,7 @@ queues a re-index. Full instructions and provider-by-provider screenshots of the
 
 | Symptom | Cause and fix |
 |---------|---------------|
-| *Authentication failed* on **Test connection** | Token missing, expired, or lacking read access. On Bitbucket app passwords, put your real username in **Username**; on a GitLab deploy token, its generated `gitlab+deploy-token-N` username |
+| *Authentication failed* on **Test connection** | Token missing, expired, or lacking read access. Leave **Username** empty unless it is a GitLab deploy token, which needs its generated `gitlab+deploy-token-N` username |
 | *Branch "…" was not found on the remote* | The branch name is wrong, or the default branch is `master` rather than `main` |
 | *Subdirectory "…" does not exist in the repository* | The path is relative to the repository root and is checked against the branch you configured |
 | Documents disappeared after a failed sync | They do not — a source that cannot be read keeps its documents. Fix the cause and press **Sync** |
