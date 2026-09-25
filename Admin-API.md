@@ -34,17 +34,18 @@ Five things follow from that split:
   `Sec-Fetch-Site`, falling back to `Origin` and `Referer`, and answers `403 csrf_blocked` otherwise.
   Bearer requests are exempt: they carry no ambient credential, which is why `curl` and CI — sending
   neither header — work unchanged.
-- **No bearer token has an account behind it, as far as these routes are concerned.** The endpoints
-  that are about *your* account (`/api/auth/password`, `/api/auth/sessions`) require a session — that
-  check refuses `ADMIN_TOKEN` and an API token alike with `403 token_has_no_account`, even a token
-  scoped to allow the exact route. Only a browser holding a session cookie can reach them.
+- **Neither bearer token counts as a signed-in account, as far as these routes are concerned.** The
+  endpoints that are about *your* account (`/api/auth/password`, `/api/auth/sessions`) require a
+  session — that check refuses `ADMIN_TOKEN` and an API token alike with `403 token_has_no_account`,
+  even a token scoped to allow the exact route. Only a browser holding a session cookie can reach them.
 - **A project you cannot reach answers `404`, not `403`**, the same as a project that does not exist,
   so ids cannot be probed. A route you may reach but not use in that way answers `403`.
 
 `GET /api/health`, `GET /api/setup/status`, `POST /api/setup`, `POST /api/auth/login`,
 `GET /api/auth/oidc/login` and `GET /api/auth/oidc/callback` are the only endpoints reachable with no
 credential at all — the last two because the browser has no session yet when it asks for the redirect,
-and the identity provider itself calls the callback. Linking an already signed-in account to that same
+and the provider sends the **browser** back to the callback with the code, by redirect — not a
+server-to-server call from the provider itself. Linking an already signed-in account to that same
 provider (`POST /api/auth/oidc/link`, `DELETE /api/auth/oidc/link` — see
 [Accounts and Permissions](Accounts-and-Permissions#linking-or-unlinking-your-own-account)) is different: it needs the caller's
 own session, same as any other self-service account endpoint.
