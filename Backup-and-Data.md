@@ -87,6 +87,19 @@ rollback, not a backup.
 The command prints a summary as it goes, and the lines about `SECRET_KEY` at the end of it are the
 ones to read.
 
+### A backup holds project creation and deletion
+
+`pg_dump` reads the database in one snapshot, and every project has its own HNSW index: creating a
+project builds it with `CREATE INDEX CONCURRENTLY`, deleting one drops it with `DROP INDEX
+CONCURRENTLY`, and both wait for every transaction open when they start. Creating, deleting or importing
+a project during a backup therefore returns when the backup finishes. Nothing fails, and searches and
+indexing into existing projects are not held. Schedule the backup away from the hours projects are
+created.
+
+The same indexes are most of a restore's time: one is rebuilt per project, and each scans every chunk in
+the instance to find its own project's rows, so a restore is sized by the instance and the project count
+together.
+
 ### `SECRET_KEY` is not in the archive, on purpose
 
 The archive records a **fingerprint** of your `SECRET_KEY`, never the key. A backup carrying the key

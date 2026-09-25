@@ -89,9 +89,9 @@ Either set EMBEDDING_DIMENSIONS=384, or start once with RESET_VECTORS=1
 Search is **hybrid**: meaning and exact wording are searched at once and fused by rank.
 
 1. Your question is embedded with the same model that indexed the documents.
-2. PostgreSQL runs two rankings scoped to that project — nearest chunks by cosine similarity over an
-   HNSW index, and a `tsvector` keyword match over a GIN index — and combines them with reciprocal rank
-   fusion, so an environment variable finds its page as readily as a question does.
+2. PostgreSQL runs two rankings scoped to that project — nearest chunks by cosine similarity over the
+   project's own HNSW index, and a `tsvector` keyword match over a GIN index — and combines them with
+   reciprocal rank fusion, so an environment variable finds its page as readily as a question does.
 3. The top matches are returned with their file path, heading breadcrumb and score.
 
 Scores are cosine similarities: higher is better, and with the default model they sit high and close
@@ -105,6 +105,11 @@ where the lowest top hit of a real question is `0.833`. That gap is the whole of
 What it does **not** catch is a question shaped like your product whose answer is simply not written
 down — those score exactly where real questions score, and no threshold separates them. Below the floor
 `search_docs` answers *no good match* rather than handing over a hit an agent would cite.
+
+That floor is the server's. A project whose corpus scores differently — encyclopaedic prose refuses
+more than reference pages do — can set its own in its query-log panel, or turn the floor off for
+itself; the panel previews the change against the searches already logged, and the refusal names whose
+floor it was. `SEARCH_SCORE_FLOOR=0` still turns every project's floor off.
 
 Scores are comparable within one project and one model, and meaningless across different models — change
 `EMBEDDING_MODEL` and the floor has to be re-measured with `npm run eval`.

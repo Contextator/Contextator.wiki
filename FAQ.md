@@ -127,7 +127,7 @@ model, rebuilds everything.
 
 ### How big can a project be?
 
-There is no hard limit. Search stays fast into the tens of thousands of chunks thanks to the HNSW index;
+There is no hard limit. Search stays fast into the tens of thousands of chunks thanks to the project's own HNSW index;
 the first index run is the expensive part. Separate unrelated knowledge into separate projects for
 better retrieval, not for capacity.
 
@@ -169,6 +169,14 @@ clients both work without configuration. See [Connecting AI Clients](Connecting-
 
 Every search result carries a file path and a heading breadcrumb, and the server instructs agents to
 cite the file path they used. `read_document` returns the file so you can check it.
+
+### Why does search say *no good match* when the answer is in my docs?
+
+The server's relevance floor is tuned on technical documentation. On encyclopaedic prose it refuses
+more; a manager can lower the floor for that project, or turn it off there, in the project's query-log
+panel, which shows what the new floor would have done to the searches already logged before it is
+applied. The server's `SEARCH_SCORE_FLOOR=0` turns every project's floor off. See
+[Embedding Models](Embedding-Models) for what the scores mean.
 
 ### Where are my uploads stored?
 

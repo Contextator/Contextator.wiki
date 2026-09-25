@@ -48,9 +48,10 @@ the right section directly.
 - The project has nothing indexed yet → a message saying so, and to index it.
 - The project was indexed with a different embedding model → an error asking you to re-index, rather
   than confidently wrong matches.
-- Nothing clears the relevance floor, a cosine similarity of `0.82` by default → *no good match* and a
-  pointer at `list_topics`, rather than the least bad hit it found. See
-  [Embedding Models](Embedding-Models) for what the numbers mean.
+- Nothing clears the relevance floor — the project's own if a manager set one, else the server's, a
+  cosine similarity of `0.82` by default → *no good match*, naming whose floor it was, and a pointer at
+  `list_topics`, rather than the least bad hit it found. See [Embedding Models](Embedding-Models) for
+  what the numbers mean.
 
 ## `list_topics`
 
