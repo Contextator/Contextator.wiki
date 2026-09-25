@@ -158,28 +158,32 @@ Four steps, in this order, and the fourth is the one people skip:
 4. **Remove `SECRET_KEY_PREVIOUS` and restart**, once step 3 reports nothing left. This removal is
    what actually retires the old key — until it happens, the old key is still in your environment.
 
-**What it does to backups you already have.** An archive taken before the rotation can no longer be
-restored by this instance, and that is true from **step 2**, not from step 4. `npm run backup`
-deliberately does not write `SECRET_KEY` into the archive — only a fingerprint of it — and
-`npm run restore` compares that fingerprint against `SECRET_KEY` alone. It never looks at
-`SECRET_KEY_PREVIOUS`: the keyring belongs to a running instance, and a restore happens before there
-is one. So the moment step 2 puts the new key in `SECRET_KEY`, the fingerprint names a key this
-environment no longer calls current and `npm run restore` refuses before it writes. It is refusing
-correctly — the credentials in that dump were encrypted with the old key — but it starts refusing two
-steps before that key is retired.
+**What it does to backups you already have.** Only `git`, `notion` and `confluence` sources hold a sync
+credential, so only their secrets count. An archive taken before the rotation and carrying one of those
+can no longer be restored by this instance, and that is true from **step 2**, not from step 4. A dump
+whose sources hold no such credential restores anyway, with a note. `npm run backup` deliberately does
+not write `SECRET_KEY` into the archive — only a fingerprint of it — and `npm run restore` compares that
+fingerprint against `SECRET_KEY` alone. It never looks at `SECRET_KEY_PREVIOUS`: the keyring belongs to a
+running instance, and a restore happens before there is one. So the moment step 2 puts the new key in
+`SECRET_KEY`, the fingerprint in such an archive names a key this environment no longer calls current and
+`npm run restore` refuses before it writes. It is refusing correctly where it does — the credential in
+that dump was encrypted with the old key — but it starts refusing two steps before that key is retired.
 
 While you still have the old key you can put it back in `SECRET_KEY` for the duration of the restore
 and the archive restores normally. That gives you the pre-rotation instance, old key and all: it is a
 rollback, not a step of the rotation. It will never give you that archive restored into the rotated
-instance. So a rotation has a fifth step that is about backups rather than keys — one of these, decided
-*before* step 2:
+instance.
 
-- **Take a fresh backup right after step 2** and treat it as the oldest one you can restore — step 2 is
-  where the older archives stop working, and a dump taken after it is written under the new key and
-  survives steps 3 and 4. This is the right answer for a routine rotation.
-- **Keep the retired key with the archives that need it**, labelled, and stored somewhere those
-  archives are not — a dump plus its key is the whole instance in one place. This is the answer when
-  you keep backups for longer than you go between rotations.
+So a rotation is bracketed by backups, in three steps and in this order:
+
+1. **Before the rotation, a normal backup** (`npm run backup`), under the current key.
+2. **After step 3 above reports every row converted, and before step 4 removes `SECRET_KEY_PREVIOUS`, a
+   fresh archive under the new key.** It is the oldest archive the rotated instance can restore.
+3. **The retired key stays in the secret store** — labelled, and not beside the archives — until the
+   retention of the oldest archive taken before the rotation expires. Only then is it discarded.
+
+Until that old key is discarded, an archive from before the rotation still restores as the pre-rotation
+instance, exactly as described above.
 
 See [Backup and Data](Backup-and-Data) for what is and is not in an archive.
 
