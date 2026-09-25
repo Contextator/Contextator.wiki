@@ -47,7 +47,7 @@ The username sent with the token depends on the provider and is detected from th
 | **GitLab** | `oauth2` | OAuth tokens, personal and project access tokens |
 | **GitLab (deploy token)** | *the token's generated username*, e.g. `gitlab+deploy-token-42` | Put it in the **Username** field — `oauth2` is refused for a deploy token |
 | **Bitbucket Cloud** | `x-token-auth` | Repository and workspace access tokens |
-| **Bitbucket Cloud (app password)** | *your real username* | Put it in the **Username** field |
+| **Bitbucket Cloud (API token)** | *your Bitbucket username*, or `x-bitbucket-api-token-auth` | Put it in the **Username** field — the default `x-token-auth` is for repository/workspace access tokens only |
 | **Gitea / Forgejo / Codeberg / other** | `token`, or whatever you type in **Username** | |
 
 Credentials pasted into the URL itself (`https://user:token@host/…`) are stripped before the URL is
