@@ -1,5 +1,9 @@
 ### Contextator
 
+Full documentation now lives on **[contextator.com/en/docs](https://contextator.com/en/docs/)**. Most
+pages below are short pointers to their site page; [Installation](Installation) and
+[Backup and Data](Backup-and-Data) are still maintained here in full.
+
 **Getting started**
 - [Home](Home)
 - [Quick Start](Quick-Start)
