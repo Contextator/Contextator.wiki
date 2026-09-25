@@ -20,6 +20,7 @@ exits rather than starting in a half-working state.
 | `PUBLIC_BASE_URL` | – | e.g. `https://docs.example.com`. Used for the URLs shown in the dashboard when behind a proxy |
 | `ALLOWED_ORIGINS` | – | Comma-separated browser origins allowed to call `/mcp/*`. Non-browser clients are always allowed |
 | `SESSION_IDLE_TTL_MS` | `1800000` | Idle Streamable HTTP **transport** sessions are closed after 30 minutes. Dashboard sign-ins are separate — that is `AUTH_SESSION_IDLE_MS` |
+| `MCP_STRUCTURED_OUTPUT` | `0` | `1` makes the MCP tools publish an `outputSchema` and return `structuredContent` beside the unchanged text answer. Off by default because Claude Code reads the structured content instead of the text when both are there — see [MCP Tools](MCP-Tools#structured-output). The `contextator://` resources do not depend on it |
 
 ## Accounts and sessions
 

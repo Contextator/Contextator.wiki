@@ -116,6 +116,22 @@ capped at `max_tokens`, and the note says where it cut and how to ask for the re
 
 ---
 
+## Structured output
+
+**Off unless the operator turns it on.** `MCP_STRUCTURED_OUTPUT=1` has each tool declare an `outputSchema`
+and return its answer a second time as `structuredContent` — the same results, status and fenced text as
+fields, for a client that wants to read them rather than parse prose. The text answer is identical either
+way. It is off by default because Claude Code, when a result carries `structuredContent`, hands its model
+that and drops the text
+([anthropics/claude-code#55677](https://github.com/anthropics/claude-code/issues/55677),
+[#79944](https://github.com/anthropics/claude-code/issues/79944)), so the guidance written into each answer
+would reach it only as a JSON field. Off, every tool definition and every answer is byte for byte what it
+was before the setting existed. Independently of it, every project's indexed documents are also MCP
+resources (`contextator://<project>/<source>/<path>`), listed and read behind the same auth and never
+beyond what `read_document` can reach.
+
+---
+
 ## Paths and sources
 
 Every path begins with the name of the source it came from:
