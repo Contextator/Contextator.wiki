@@ -133,7 +133,7 @@ Behind a terminating proxy, set `AUTH_COOKIE_SECURE=1` rather than relying on `X
 | `ADMIN_TOKEN` | Change it in `.env` and restart. Update the scripts that carry it; dashboard sign-ins are unaffected, because they never used it |
 | The setup code | Nothing to rotate. It stops working the moment the first account is created. While no account exists, a generated one is replaced on every restart |
 | A git, Notion or Confluence token | Edit the source and paste the new token; the old ciphertext is overwritten |
-| A webhook secret | Git: **Regenerate** in the source dialog, then update the repository settings. Notion: nothing to regenerate — Notion mints that secret, so open a fresh verification window in the source dialog and have Notion send its token again |
+| A webhook secret | Git: **Regenerate** in the source dialog, then update the repository settings. Confluence: **Regenerate** in the source dialog, then update the webhook under Confluence Administration → Webhooks. Notion: nothing to regenerate — Notion mints that secret, so open a fresh verification window in the source dialog and have Notion send its token again |
 | An MCP token | Mint a new one, move the client onto it, then **Revoke** the old one. Revoking closes that project's live MCP sessions immediately |
 | `SECRET_KEY` | A four-step rotation, below. Replacing it on its own still invalidates every stored token — the steps are what make it survivable |
 | `POSTGRES_PASSWORD` | Applied only at cluster creation; change it later with `ALTER USER` and update `.env` — see [Backup and Data](Backup-and-Data) |
