@@ -91,8 +91,9 @@ a path, or mount the folder and add it to `ALLOWED_DOC_ROOTS`, then restart. See
 ### A git source shows an authentication error
 
 **Test connection** reports the remote's own answer. Check that the token has read access to the
-repository and has not expired. For **Bitbucket app passwords**, put your real username in the
-**Username** field — app passwords do not work with a synthetic username. A **GitLab deploy token**
+repository and has not expired. Leave **Username** empty for a Bitbucket repository or workspace access
+token (the default `x-token-auth` is for those only); a **Bitbucket Cloud API token** needs your
+Bitbucket username, or `x-bitbucket-api-token-auth`, in that field. A **GitLab deploy token**
 needs its generated username (`gitlab+deploy-token-N`) in **Username**; the default `oauth2` is refused.
 An SSH remote is not supported — see [Git Repository Source](Git-Repository-Source#ssh-is-not-supported).
 
