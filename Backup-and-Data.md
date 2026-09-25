@@ -107,8 +107,8 @@ would be your whole instance in one file — which is exactly what encrypting th
 meant to prevent.
 
 So **keep `.env` somewhere the archive is not.** Without the key, a restored instance comes back with
-every private git repository and Notion integration holding a token it cannot read, and each one has to
-be re-entered by hand. The restore below will not let that happen quietly.
+every private git repository, Notion integration and Confluence source holding a token it cannot read,
+and each one has to be re-entered by hand. The restore below will not let that happen quietly.
 
 **And keep the retired key until its retention expires.** `SECRET_KEY` can be rotated —
 [Security](Security#rotating-secret_key) is the four-step runbook — and what invalidates an older
@@ -120,9 +120,14 @@ archive the restore refuses before it writes — an archive with no such credent
 is right to refuse where it does: the credential inside that dump was encrypted with the key that was
 retired and discarded and cannot be re-derived.
 A rotation is bracketed by backups in three steps, in this order — see
-[Security](Security#rotating-secret_key) for the full runbook — and the retired key stays in the
-secret store, labelled and not beside the archives, until the retention of the oldest pre-rotation
-archive expires. Only then is it discarded.
+[Security](Security#rotating-secret_key) for the full runbook:
+
+1. **Before the rotation, a normal backup** (`npm run backup`), under the current key.
+2. **After `npm run rotate-secret` reports every row converted, and before `SECRET_KEY_PREVIOUS` is
+   removed, a fresh archive under the new key.** It is the oldest archive the rotated instance can
+   restore.
+3. **The retired key stays in the secret store** — labelled, and not beside the archives — until the
+   retention of the oldest archive taken before the rotation expires. Only then is it discarded.
 
 ### The model cache
 
