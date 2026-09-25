@@ -110,15 +110,19 @@ So **keep `.env` somewhere the archive is not.** Without the key, a restored ins
 every private git repository and Notion integration holding a token it cannot read, and each one has to
 be re-entered by hand. The restore below will not let that happen quietly.
 
-**And keep the key you retire.** `SECRET_KEY` can be rotated — [Security](Security#rotating-secret_key)
-is the four-step runbook — and rotating it, then retiring the old key, invalidates every archive taken
-before the rotation that carries a source's sync credential — a private git, Notion or Confluence token —
-encrypted under it. The fingerprint in that older archive names a key the instance no longer holds, and
-for that archive the restore refuses before it writes — an archive with no such credential restores
-anyway. It is right to refuse where it does: the credential inside that dump was encrypted with the key
-that was retired and cannot be re-derived.
-Exactly when the refusal starts, and what to do about backups from before a rotation, is the runbook's
-business and covers the two ways to handle it.
+**And keep the retired key until its retention expires.** `SECRET_KEY` can be rotated —
+[Security](Security#rotating-secret_key) is the four-step runbook — and what invalidates an older
+archive is retiring the old key (removing `SECRET_KEY_PREVIOUS`) and then discarding it, not the
+rotation by itself. Every archive taken before the rotation that carries a source's sync credential —
+a private git, Notion or Confluence token — encrypted under it stops being restorable once that key is
+gone. The fingerprint in that older archive names a key the instance no longer holds, and for that
+archive the restore refuses before it writes — an archive with no such credential restores anyway. It
+is right to refuse where it does: the credential inside that dump was encrypted with the key that was
+retired and discarded and cannot be re-derived.
+A rotation is bracketed by backups in three steps, in this order — see
+[Security](Security#rotating-secret_key) for the full runbook — and the retired key stays in the
+secret store, labelled and not beside the archives, until the retention of the oldest pre-rotation
+archive expires. Only then is it discarded.
 
 ### The model cache
 
