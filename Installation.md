@@ -121,7 +121,7 @@ The startup log says which of the two it chose, with the password cut out of the
 ### The `-slim` image, which carries no database
 
 Every published tag from `0.2.0` on has a `-slim` twin — `latest-slim`, `0.2-slim`, `0.2.0-slim` — containing the
-application and no PostgreSQL. It is about 336 MB smaller, and on a `-slim` image `DATABASE_URL` is
+application and no PostgreSQL. On a `-slim` image `DATABASE_URL` is
 required rather than optional: started without one the container **exits immediately** and says what
 it wanted, rather than waiting for a database that was never built into it.
 
@@ -172,15 +172,15 @@ Helm chart for the same `-slim` + external-database topology above:
 ```sh
 helm install ctx ./charts/contextator \
   --set database.url="postgres://user:password@db.example.com:5432/contextator" \
-  --set image.repository="<your-registry>/<your-image>" \
-  --set image.tag="<your-slim-image-tag>"
+  --set-string image.tag="0.2.0-slim"
 ```
 
 It deploys exactly one Pod (no `replicaCount` — MCP sessions and the indexer both live in that one
 process, so a second replica would not share either) and, like the `-slim` image, refuses to install
-without `DATABASE_URL` or an equivalent Secret. `image.tag` has no default either — `contextator/contextator`
-does not publish a `-slim` tag on Docker Hub yet, so build the `slim` target yourself, push it to your
-own registry, and point `image.repository`/`image.tag` at it until an official tag ships.
+without `DATABASE_URL` or an equivalent Secret. `image.tag` has no default either, because a tag without the `-slim` suffix is the embedded-PostgreSQL
+image, the wrong topology for this chart. `contextator/contextator` publishes `0.2.0-slim`, `0.2-slim`
+and `latest-slim`; to run a build of your own, build the `slim` target, push it to your own registry
+and point `image.repository` and `image.tag` at it.
 `SECRET_KEY` is never plaintext in the chart's values: either point it at a Secret you
 manage, or let the chart generate and keep one stable across upgrades. See `charts/contextator/README.md`
 in the repository for the full install guide — persistence, probes, security context, and measured

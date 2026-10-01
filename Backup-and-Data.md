@@ -28,7 +28,7 @@ place.
 
 > **On an installation that set `DATABASE_URL`, the first row is not yours to back up from here.**
 > There is no cluster in the container: `/var/lib/postgresql/data` stays empty (and the `-slim` image
-> has no such mount at all), the `docker exec … pg_dump` commands below reach nothing, and everything
+> has no such mount at all), the `docker exec … pg_dump` commands in the README reach nothing, and everything
 > the database holds is covered by whatever covers the server you named. The other three rows are
 > unchanged, and `contextator-data` still needs backing up either way — an uploaded source's content is
 > not in the database at all. See
@@ -60,17 +60,7 @@ directory, switch that one mount back to a volume.
 
 **One command, and it takes more than the database.**
 
-<!-- MIRRORED-FROM backup-and-restore: ../Contextator/README.md -->
-
-```bash
-docker exec contextator npm run backup -- /data/backups/contextator-$(date +%F).tar.gz
-docker cp contextator:/data/backups/contextator-$(date +%F).tar.gz .
-```
-
-<!-- /MIRRORED-FROM -->
-
-The command creates the directory it is given. Restoring needs one more line, because `docker cp`
-does not create anything — see below.
+The command lines are in the repository's [README, *Data and persistence*](https://github.com/Contextator/Contextator#data-and-persistence), which is the one copy of them: they ship with the version of the code you are running, and this page does not repeat them. `docker exec contextator npm run backup` with no path at all writes `<DATA_DIR>/backups/contextator-backup-<timestamp>.tar.gz` on the data volume.
 
 Copy that file off this machine. A backup sitting on the same disk as the thing it backs up is a
 rollback, not a backup.
@@ -111,7 +101,7 @@ every private git repository, Notion integration and Confluence source holding a
 and each one has to be re-entered by hand. The restore below will not let that happen quietly.
 
 **And keep the retired key until its retention expires.** `SECRET_KEY` can be rotated —
-[Security](Security#rotating-secret_key) is the four-step runbook — and what invalidates an older
+[Security](https://contextator.com/en/docs/security/#rotating-things) is the four-step runbook — and what invalidates an older
 archive is retiring the old key (removing `SECRET_KEY_PREVIOUS`) and then discarding it, not the
 rotation by itself. Every archive taken before the rotation that carries a source's sync credential —
 a private git, Notion or Confluence token — encrypted under it stops being restorable once that key is
@@ -120,7 +110,7 @@ archive the restore refuses before it writes — an archive with no such credent
 is right to refuse where it does: the credential inside that dump was encrypted with the key that was
 retired and discarded and cannot be re-derived.
 A rotation is bracketed by backups in three steps, in this order — see
-[Security](Security#rotating-secret_key) for the full runbook:
+[Security](https://contextator.com/en/docs/security/#rotating-things) for the full runbook:
 
 1. **Before the rotation, a normal backup** (`npm run backup`), under the current key.
 2. **After `npm run rotate-secret` reports every row converted, and before `SECRET_KEY_PREVIOUS` is
@@ -156,21 +146,7 @@ nobody reads the log of is one that stopped working on a date nobody can name.
 
 ## Restoring
 
-<!-- MIRRORED-FROM backup-and-restore: ../Contextator/README.md -->
-
-```bash
-# The directory first — on a fresh installation nothing has created it yet, and `docker cp` into a
-# directory that is not there answers `no such directory`.
-docker exec contextator sh -c 'mkdir -p /data/backups'
-docker cp contextator-2026-09-22.tar.gz contextator:/data/backups/
-
-# Reads the manifest and every refusal, writes nothing:
-docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz --check
-docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz
-docker compose restart contextator
-```
-
-<!-- /MIRRORED-FROM -->
+The restore commands — `npm run restore -- <file> --check` first, then without `--check` — are in the [README, *Data and persistence*](https://github.com/Contextator/Contextator#data-and-persistence), the one copy of them. A restore into a fresh installation needs the target directory created first; the README block does that.
 
 **A restore replaces what is there.** It is the right thing on a fresh install and a destructive thing
 on a live one, and the command does not ask. `--check` is how you look first.
@@ -208,15 +184,7 @@ longer accepts one (`400 invalid_request`).
 
 ### If you only want the database
 
-The two commands underneath are unchanged and still work:
-
-```bash
-docker exec contextator pg_dump -U contextator -Fc contextator > contextator.dump
-docker exec -i contextator pg_restore -U contextator -d contextator --clean --if-exists < contextator.dump
-```
-
-They do not carry the upload files and they do not check your key — which is why the command above
-exists.
+The plain `pg_dump` and `pg_restore` commands still work and are in the same [README section](https://github.com/Contextator/Contextator#data-and-persistence). They do not carry the upload files and they do not check your key — which is why the backup command exists.
 
 ---
 
@@ -233,20 +201,11 @@ DETAIL: The data directory was initialized by PostgreSQL version 16, which is no
 
 **Nothing is damaged when that happens.** The old cluster is untouched and the old image still reads
 it. **If that is where you are right now**, put `CONTEXTATOR_TAG` back to the major you were on,
-`docker compose up -d`, and you are exactly where you were — then do the upgrade below, in order, on
+`docker compose up -d`, and you are exactly where you were — then do the upgrade from the README, in order, on
 the running old image. Do **not** start with the rollback block: that one restores a *parked copy* of
 the cluster, and on an accidental pull no copy has been made yet.
 
-> **This block is a mirror, and its source is the repository.** The commands below are kept
-> byte-identical to the *Upgrading PostgreSQL across a major version* section of
-> [`README.md`](https://github.com/Contextator/Contextator), which ships with the version of the code
-> you are running and is reviewed in the pull request that changes `backup` and `restore`. When the
-> two ever disagree, **the README is right** — it is versioned with the code and this page is not.
-> Checked identical on 2026-09-23.
->
-> It is a mirror rather than a link because this wiki is published and that section is not yet on
-> `main`: a page that sent you somewhere you cannot reach would be worse than the stale copy it
-> replaced. See ADR-0074.
+**The commands are in the repository's README**, in [*Upgrading PostgreSQL across a major version*](https://github.com/Contextator/Contextator#upgrading-postgresql-across-a-major-version). That section is the only copy: it ships with the version of the code you are running, and a procedure that deletes a cluster has exactly one place that decides what it says. This page explains it and does not repeat it.
 
 **Find out what your cluster volume is actually called before anything else.** Step 3 removes it by
 name, and `docker run -v <name>:/from` **creates an empty volume when that name does not exist, without
@@ -259,7 +218,7 @@ Step 3 is **one `&&` chain** rather than a list with a warning between the lines
 of the protection: `docker volume inspect` fails on a name that is not there, `cp -a` fails on a full
 disk, the `PG_VERSION` comparison fails on a short copy — and any of those stops the chain **before**
 `docker volume rm`. **The removal is deliberately the last link**, so "stopped" and "nothing was
-removed" are the same sentence. Paste the whole block.
+removed" are the same sentence. Paste the whole block from the README.
 
 **Read what `STOPPED:` actually says, because the two blocks say different things on purpose.** Each is
 the `||` of a chain, so it prints when *any* link fails, and what is true at that moment depends on
@@ -268,77 +227,7 @@ the volume is still there. In the rollback it cannot be last — the volume has 
 can be refilled — so the emptying and the refilling are one container command, and the message states
 the only thing true in every failure of that chain: the parked copy was only read.
 
-<!-- MIRRORED-FROM postgres-major-upgrade: ../Contextator/README.md -->
-
-```bash
-PGVOL=${CONTEXTATOR_PGDATA_VOLUME:-contextator-pgdata}   # from your .env; the default is shown
-OLD=16                                                   # the major you are leaving
-```
-
-```bash
-# 1. On the OLD image, still running. Take it when no project is indexing.
-#    No mkdir here: `backup` creates the directory it is given. Step 5 needs one, because
-#    `docker cp` does not.
-docker exec contextator npm run backup -- /data/backups/pre-pg17.tar.gz
-docker cp contextator:/data/backups/pre-pg17.tar.gz .     # off this host, not beside the volume
-
-# 2. Stop the old container. KEEP its cluster — it is the rollback.
-docker compose down
-
-# 3. Copy the old cluster aside, CHECK THE COPY, and only then remove the original.
-#    Step 4 recreates the volume — Compose creates a named volume it does not find — so there is
-#    no `docker volume create "$PGVOL"` here to be the link after the deletion.
-docker volume inspect "$PGVOL" >/dev/null &&
-  docker volume create "$PGVOL-pg$OLD" &&
-  docker run --rm -v "$PGVOL":/from -v "$PGVOL-pg$OLD":/to alpine sh -c 'cp -a /from/. /to/' &&
-  [ "$(docker run --rm -v "$PGVOL-pg$OLD":/to alpine cat /to/PG_VERSION 2>/dev/null)" = "$OLD" ] &&
-  docker volume rm "$PGVOL" ||
-  printf '%s\n' \
-    "STOPPED: see the error above." \
-    "$PGVOL has NOT been removed: the removal is the last link of that chain, so it was either" \
-    "never reached or refused by Docker. The parked copy $PGVOL-pg$OLD may or may not exist and" \
-    "may or may not be complete — nothing depends on it yet." \
-    "Fix the error and run this block again; it is safe to repeat."
-
-# 4. Pull the new image and start it. It initdb's the empty volume and creates an empty schema.
-docker compose pull && docker compose up -d
-docker exec contextator psql -U contextator -c 'select version()'
-
-# 5. Put the instance back.
-docker exec contextator sh -c 'mkdir -p /data/backups'
-docker cp pre-pg17.tar.gz contextator:/data/backups/
-docker exec contextator npm run restore -- /data/backups/pre-pg17.tar.gz --check
-docker exec contextator npm run restore -- /data/backups/pre-pg17.tar.gz
-docker compose restart contextator
-```
-
-**The rollback is step 3 in reverse, and it is a copy rather than a rename** — Docker has no
-`volume rename`. Put `CONTEXTATOR_TAG` back to the version you were on, then:
-
-```bash
-# Re-stated here on purpose: a rollback is run later, and often in a shell that never saw step 1.
-PGVOL=${CONTEXTATOR_PGDATA_VOLUME:-contextator-pgdata}
-OLD=16
-
-docker compose down
-# The emptying and the refilling are one container command, so no link here deletes something the
-# next link then fails to replace. `$PGVOL-pg$OLD` is only ever read.
-docker volume inspect "$PGVOL-pg$OLD" >/dev/null &&
-  docker run --rm -v "$PGVOL-pg$OLD":/from -v "$PGVOL":/to alpine \
-    sh -c 'find /to -mindepth 1 -delete && cp -a /from/. /to/' &&
-  docker compose up -d ||
-  printf '%s\n' \
-    "STOPPED: see the error above." \
-    "Nothing in this block writes to $PGVOL-pg$OLD — it is only read — so the cluster you are" \
-    "rolling back to is whatever it was before you started." \
-    "$PGVOL may be untouched, emptied, or half-written depending on where this stopped, so do NOT" \
-    "start the old image against it yet. Fix the error and run this block again: it empties and" \
-    "refills $PGVOL from scratch, so repeating it is safe."
-```
-
-<!-- /MIRRORED-FROM -->
-
-That throws away whatever the new major had in it, which after step 5 is the restored instance — so it
+**The rollback is in the same README section**: it is step 3 in reverse, and a copy rather than a rename, because Docker has no `volume rename`. It throws away whatever the new major had in it, which after step 5 is the restored instance — so it
 is a rollback to the moment of step 1 and not to the moment you run it. Anything indexed in between is
 re-indexed.
 
@@ -386,16 +275,7 @@ Then update `.env` before the next start.
    taken under: if you rotated `SECRET_KEY` after taking it, `.env` now holds the new key and the
    restore will refuse the archive — copy the retired key across instead, or take a fresh backup on
    the old host first.
-3. Start Contextator on the new host, then — the directory does not exist yet on a host that has
-   never taken a backup:
-   ```bash
-   docker exec contextator sh -c 'mkdir -p /data/backups'
-   docker cp contextator-2026-09-22.tar.gz contextator:/data/backups/
-   # Reads the manifest and every refusal, writes nothing:
-   docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz --check
-   docker exec contextator npm run restore -- /data/backups/contextator-2026-09-22.tar.gz
-   docker compose restart contextator
-   ```
+3. Start Contextator on the new host and restore the archive with the commands in the [README](https://github.com/Contextator/Contextator#data-and-persistence) — including the `mkdir`, because the directory does not exist yet on a host that has never taken a backup.
 4. Update the URLs your agents point at — or set `PUBLIC_BASE_URL` and keep them stable behind a proxy.
 
 To move **one project** rather than the whole instance, use the per-project export instead — see
