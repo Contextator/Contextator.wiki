@@ -1,13 +1,13 @@
 ### Contextator
 
-Full documentation now lives on **[contextator.com/en/docs](https://contextator.com/en/docs/)**. Most
-pages below are short pointers to their site page; [Installation](Installation) and
-[Backup and Data](Backup-and-Data) are still maintained here in full.
+Full documentation lives on **[contextator.com/en/docs](https://contextator.com/en/docs/)**. Every
+page below is a short pointer to its site page.
 
 **Getting started**
 - [Home](Home)
 - [Quick Start](Quick-Start)
 - [Installation](Installation)
+- [Kubernetes](Kubernetes)
 - [Configuration](Configuration)
 - [Dashboard Tour](Dashboard-Tour)
 
@@ -33,6 +33,7 @@ pages below are short pointers to their site page; [Installation](Installation) 
 
 **Operations**
 - [Accounts and Permissions](Accounts-and-Permissions)
+- [Single Sign-On](Single-Sign-On)
 - [Security](Security)
 - [Backup and Data](Backup-and-Data)
 - [Troubleshooting](Troubleshooting)
